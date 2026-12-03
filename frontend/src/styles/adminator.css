@@ -18,7 +18,7 @@
 
   /* Text */
   --t-base:        #1E293B;
-  --t-muted:       #64748B;
+  --t-muted:       #5B6474;
   --t-light:       #94A3B8;
   --t-inverse:     #FFFFFF;
 
@@ -203,7 +203,7 @@ body {
 .brand-tag {
   font-family: var(--font-body);
   font-size: 12px;
-  color: var(--t-light);
+  color: var(--t-muted);
 }
 
 .nav-section { display: flex; flex-direction: column; gap: 2px; }
@@ -212,7 +212,7 @@ body {
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--t-light);
+  color: var(--t-muted);
   padding: 0 10px 6px;
 }
 
@@ -307,7 +307,7 @@ body {
 }
 .workspace-text { line-height: 1.2; min-width: 0; }
 .workspace-name { font-size: 13px; color: var(--t-base); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-role { font-size: 12px; color: var(--t-light); text-transform: capitalize; }
+.workspace-role { font-size: 12px; color: var(--t-muted); text-transform: capitalize; }
 .workspace-chev { margin-left: auto; color: var(--t-light); flex-shrink: 0; }
 
 /* ============ MAIN ============ */
@@ -386,6 +386,14 @@ body.has-drawer-open .drawer-backdrop { opacity: 1; visibility: visible; }
   padding: 22px;
   overflow-y: auto;
 }
+/* Full: a 16px margin all round; edge to edge on a phone. */
+.modal-backdrop.is-full { padding: 16px; align-items: stretch; }
+.modal-panel.is-full { max-width: none; height: calc(100vh - 32px); max-height: none; margin: 0; }
+.modal-panel.is-full .modal-body { flex: 1; }
+@media (max-width: 640px) {
+  .modal-backdrop.is-full { padding: 0; }
+  .modal-panel.is-full { height: 100vh; border-radius: 0; border: 0; }
+}
 
 /* ============ TOPBAR ============ */
 .d-topbar {
@@ -441,7 +449,7 @@ body.has-drawer-open .drawer-backdrop { opacity: 1; visibility: visible; }
 }
 .d-footer a { color: var(--primary); font-weight: 600; }
 .d-footer a:hover { color: var(--primary-dark); }
-.d-footer-meta { display: flex; gap: 20px; font-family: var(--font-body); font-size: 12px; color: var(--t-light); letter-spacing: 0.06em; }
+.d-footer-meta { display: flex; gap: 20px; font-family: var(--font-body); font-size: 12px; color: var(--t-muted); letter-spacing: 0.06em; }
 
 /* ============ DROPDOWNS ============ */
 .dd-wrap { position: relative; }
@@ -619,7 +627,7 @@ body.has-drawer-open .drawer-backdrop { opacity: 1; visibility: visible; }
   font-size: 11.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--t-light);
+  color: var(--t-muted);
   font-weight: 600;
   border-bottom: 1px solid var(--border);
 }
@@ -765,7 +773,7 @@ body.has-drawer-open .drawer-backdrop { opacity: 1; visibility: visible; }
   outline: 0;
   transition: border-color 180ms, box-shadow 180ms, background 180ms;
 }
-.input::placeholder, .textarea::placeholder { color: var(--t-light); }
+.input::placeholder, .textarea::placeholder { color: var(--t-muted); }
 .input:focus, .select:focus, .textarea:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);
@@ -890,7 +898,7 @@ body.has-drawer-open .drawer-backdrop { opacity: 1; visibility: visible; }
 .auth-form { display: flex; flex-direction: column; gap: 14px; }
 .auth-submit { margin-top: 4px; }
 .auth-submit.btn { padding: 11px 14px; width: 100%; }
-.auth-main-bottom { margin-top: 20px; font-size: 12px; color: var(--t-light); text-align: center; line-height: 1.7; }
+.auth-main-bottom { margin-top: 20px; font-size: 12px; color: var(--t-muted); text-align: center; line-height: 1.7; }
 
 /* ============ DASHBOARD-SPECIFIC (KPIs) ============ */
 
@@ -939,7 +947,7 @@ body.has-drawer-open .drawer-backdrop { opacity: 1; visibility: visible; }
 .kpi-compare {
   display: flex; align-items: center; gap: 7px;
   font-size: 12px;
-  color: var(--t-light);
+  color: var(--t-muted);
   font-weight: 500;
   padding-top: 12px;
   border-top: 1px dashed var(--border-soft);

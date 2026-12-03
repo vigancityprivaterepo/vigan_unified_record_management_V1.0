@@ -2,9 +2,11 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+import { asyncHandler } from '../lib/asyncHandler';
 import { authPrisma } from '../lib/authPrisma';
 import { insertAuditLog } from '../lib/auditLog';
 import { sendError } from '../lib/errors';
+import { hashPassword } from '../lib/staffAccountCredentials';
 import { requireAuth } from '../middleware/auth';
 
 export type LoginRateLimitOptions = {
@@ -20,6 +22,11 @@ const DEFAULT_LOGIN_RATE_LIMIT: LoginRateLimitOptions = {
 const loginSchema = z.object({
   username: z.string().min(1),
   password: z.string().min(1),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(200),
 });
 
 // Factory (like createApp itself) so tests can inject a tiny window/limit
@@ -77,6 +84,7 @@ export function createAuthRouter(options?: { loginRateLimit?: LoginRateLimitOpti
         req.session.position = account.position ?? undefined;
         req.session.role = account.role;
         req.session.officeId = account.officeId ?? undefined;
+        req.session.mustChangePassword = account.mustChangePassword || undefined;
 
         await insertAuditLog(authPrisma, {
           tableName: 'staff_account',
@@ -94,6 +102,7 @@ export function createAuthRouter(options?: { loginRateLimit?: LoginRateLimitOpti
           position: account.position,
           role: account.role,
           officeId: account.officeId,
+          mustChangePassword: account.mustChangePassword,
         });
       } catch {
         // An error here would otherwise be an unhandled rejection inside this
@@ -140,8 +149,46 @@ export function createAuthRouter(options?: { loginRateLimit?: LoginRateLimitOpti
       position: req.session.position ?? null,
       role: req.session.role,
       officeId: req.session.officeId,
+      mustChangePassword: !!req.session.mustChangePassword,
     });
   });
+
+  // Your own password. Required right after signing in with one someone
+  // else set (mustChangePassword); the gate in app.ts refuses everything
+  // else until then. Counts toward the login limiter on a wrong current
+  // password, like a failed login.
+  authRouter.post('/change-password', loginLimiter, requireAuth, asyncHandler(async (req, res) => {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, 'VALIDATION_ERROR', 'The new password must be at least 8 characters', parsed.error.flatten());
+      return;
+    }
+    const { currentPassword, newPassword } = parsed.data;
+    const account = await authPrisma.staffAccount.findUnique({ where: { id: req.session.userId } });
+    if (!account || !account.isActive || !(await bcrypt.compare(currentPassword, account.passwordHash))) {
+      sendError(res, 401, 'INVALID_CREDENTIALS', 'Your current password is not correct');
+      return;
+    }
+    if (currentPassword === newPassword) {
+      sendError(res, 400, 'SAME_PASSWORD', 'Choose a password different from the current one', { newPassword: ['Must be different'] });
+      return;
+    }
+    await authPrisma.staffAccount.update({
+      where: { id: account.id },
+      data: { passwordHash: await hashPassword(newPassword), mustChangePassword: false },
+      select: { id: true },
+    });
+    await insertAuditLog(authPrisma, {
+      tableName: 'staff_account',
+      recordId: account.id,
+      action: 'update',
+      actorUserId: account.id,
+      actorRole: account.role,
+      changedFields: { passwordChangedBySelf: true },
+    });
+    req.session.mustChangePassword = undefined;
+    res.status(204).send();
+  }));
 
   return authRouter;
 }

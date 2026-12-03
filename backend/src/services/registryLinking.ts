@@ -27,7 +27,7 @@ export type LinkRow = {
   recordId: string; name: string; bdate: string | null; context: string | null; sure: boolean; candidates: LinkCandidate[];
 };
 
-async function pairs(client: PrismaClient, moduleId: string) {
+async function pairs(client: PrismaClient, moduleId: string, recordId?: string) {
   const threshold = await getFuzzyMatchThreshold();
   return client.$queryRaw<Array<{
     record_key: string; r_lname: string; r_fname: string | null; r_mname: string | null; r_bdate: string | null; context: string | null;
@@ -39,11 +39,13 @@ async function pairs(client: PrismaClient, moduleId: string) {
         r.unresolved_person->>'lname' AS lname, NULLIF(r.unresolved_person->>'fname', '') AS fname,
         NULLIF(r.unresolved_person->>'mname', '') AS mname,
         CASE WHEN r.unresolved_person->>'bdate' ~ '^\\d{4}-\\d{2}-\\d{2}' THEN left(r.unresolved_person->>'bdate', 10) END AS bdate,
-        COALESCE(r.data->>'business_name', r.data->>'trade_name') AS context,
+        COALESCE(r.data->>'business_name', r.data->>'trade_name',
+          (SELECT b.name FROM barangay b WHERE b.code = r.unresolved_person->>'brgyCode')) AS context,
         lower(trim(coalesce(r.unresolved_person->>'lname', ''))) || ' ' || lower(trim(coalesce(r.unresolved_person->>'fname', ''))) AS key
       FROM office_record r
       WHERE r.module_id = ${moduleId}::uuid AND NOT r.is_archived AND r.person_key IS NULL
         AND coalesce(r.unresolved_person->>'fname', '') <> '' AND coalesce(r.unresolved_person->>'lname', '') <> ''
+        ${recordId ? Prisma.sql`AND r.record_key = ${recordId}::uuid` : Prisma.empty}
     ),
     hit AS (
       SELECT rec.*, c.person_key, c.person_lname, c.person_fname, c.person_mname, c.person_bdate, c.person_brgy_code,
@@ -61,8 +63,11 @@ async function pairs(client: PrismaClient, moduleId: string) {
     SELECT x.record_key, x.lname AS r_lname, x.fname AS r_fname, x.mname AS r_mname, x.bdate AS r_bdate, x.context,
       x.person_key, x.person_lname AS c_lname, x.person_fname AS c_fname, x.person_mname AS c_mname, x.person_bdate AS c_bdate,
       b.name AS barangay, x.sim::float AS sim, x.exact_name, x.same_bdate,
+      -- Only this office's own programs: another office's programs (PWD,
+      -- 4Ps...) are shared through the DPO, not here (security review 2026-10-21).
       (SELECT array_agg(DISTINCT m.name ORDER BY m.name) FROM office_record o JOIN office_module m ON m.id = o.module_id
-        WHERE o.person_key = x.person_key AND NOT o.is_archived) AS programs
+        WHERE o.person_key = x.person_key AND NOT o.is_archived
+          AND m.office_id = (SELECT office_id FROM office_module WHERE id = ${moduleId}::uuid)) AS programs
     FROM ranked x LEFT JOIN barangay b ON b.code = x.person_brgy_code
     WHERE x.rn <= 3
     ORDER BY x.lname, x.fname, x.record_key, x.rn`);
@@ -98,6 +103,15 @@ export async function linkCandidates(
     sure: rows.filter((r) => r.sure).length,
     items: rows.slice(page.offset, page.offset + page.limit),
   };
+}
+
+// Possible residents for one not-yet-matched record (the record's details).
+export async function recordCandidates(client: PrismaClient, moduleId: string, recordId: string): Promise<LinkCandidate[]> {
+  return (await pairs(client, moduleId, recordId)).map((p) => ({
+    personKey: p.person_key, name: [`${p.c_lname},`, p.c_fname, p.c_mname].filter(Boolean).join(' '),
+    bdate: p.c_bdate ? p.c_bdate.toISOString().slice(0, 10) : null, barangay: p.barangay,
+    similarity: Math.round(p.sim * 100) / 100, exactName: p.exact_name, sameBirthdate: p.same_bdate, programs: p.programs ?? [],
+  }));
 }
 
 type Actor = { userId: string; role: string };

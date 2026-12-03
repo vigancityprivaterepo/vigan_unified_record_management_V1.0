@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAccess } from '@/lib/viewOnly';
 import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
 import { Modal } from '@/components/Modal';
@@ -108,6 +109,8 @@ function AccessReportView() {
 }
 
 function DataRequestsView() {
+  // The DPO answers requests; the mayor reads them.
+  const canAct = useAccess().privacy;
   const [status, setStatus] = useState<DataRequest['status'] | ''>('open');
   const [rows, setRows] = useState<DataRequest[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -135,7 +138,7 @@ function DataRequestsView() {
           <option value="declined">Declined</option>
           <option value="">All</option>
         </select>
-        <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Record a request</button>
+        {canAct && <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Record a request</button>}
       </div>
       {error != null && <LoadError what="data requests" error={error} onRetry={reload} />}
       {error == null && !rows && <span className="spinner" />}
@@ -156,6 +159,8 @@ function DataRequestsView() {
 }
 
 export function RequestTable({ rows, onOpen }: { rows: DataRequest[]; onOpen: (r: DataRequest) => void }) {
+  // The DPO answers requests; the mayor reads them.
+  const canAct = useAccess().privacy;
   return (
     <div className="table-scroll">
       <table className="table">
@@ -175,7 +180,7 @@ export function RequestTable({ rows, onOpen }: { rows: DataRequest[]; onOpen: (r
               <td style={{ whiteSpace: 'nowrap' }}>
                 {r.status === 'open' ? `Open, ${daysSince(r.receivedOn)} days` : `${STATUS_LABEL[r.status]} ${r.closedOn ?? ''}`}
               </td>
-              <td><button type="button" className="btn btn--ghost" onClick={() => onOpen(r)}>Update</button></td>
+              <td>{canAct && <button type="button" className="btn btn--ghost" onClick={() => onOpen(r)}>Update</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -299,6 +304,8 @@ export function DataRequestUpdate({ request, onSaved, onCancel }: { request: Dat
 // On a citizen's profile: who viewed or changed their record, and their
 // data requests.
 export function CitizenPrivacySection({ personKey, name }: { personKey: string; name: string }) {
+  // The DPO answers requests; the mayor reads them.
+  const canAct = useAccess().privacy;
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<AccessEntry[] | null>(null);
   const [requests, setRequests] = useState<DataRequest[] | null>(null);
@@ -320,7 +327,7 @@ export function CitizenPrivacySection({ personKey, name }: { personKey: string; 
     <div className="ws-card ws-card--pad ws-stack-y">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Privacy</h2>
-        <button type="button" className="btn btn--ghost" onClick={() => setAdding(true)}>Record a data request</button>
+        {canAct && <button type="button" className="btn btn--ghost" onClick={() => setAdding(true)}>Record a data request</button>}
         <button type="button" className="btn btn--ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? 'Hide access history' : 'Who viewed or changed this record'}
         </button>

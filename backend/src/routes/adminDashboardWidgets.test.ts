@@ -104,6 +104,45 @@ describe('/admin/dashboard/widgets (age_bracket + filters)', () => {
     expect(filteredData.body[0].counts[0]).toBe(1);
   });
 
+  it('charts several measures side by side, limited to people also in another program', async () => {
+    const aics = await seedModule('aics');
+    const senior = await seedModule('senior');
+    await prisma.officeFormField.createMany({
+      data: [
+        { moduleId: aics.id, key: 'assistance_type', label: 'Assistance Type', fieldType: 'SELECT', options: ['Medicine', 'Medical'] },
+        { moduleId: aics.id, key: 'amount', label: 'Amount Granted (PHP)', fieldType: 'NUMBER', options: [] },
+      ],
+    });
+    const both = await seedCitizen();
+    const aicsOnly = await seedCitizen();
+    await seedRecord(senior.id, both.personKey);
+    const give = (personKey: string, type: string, amount: number) =>
+      prisma.officeRecord.create({ data: { moduleId: aics.id, personKey, data: { assistance_type: type, amount }, createdBy: actorUserId, updatedBy: actorUserId } });
+    await give(both.personKey, 'Medicine', 1000);
+    await give(both.personKey, 'Medicine', 500);
+    await give(aicsOnly.personKey, 'Medical', 300);
+
+    const agent = await loginAgent(app, 'admin.demo');
+    const recipe = { title: 'Seniors with AICS by type', sourceModuleIds: [aics.id], chartType: 'bar', groupBy: ['field:assistance_type'] };
+    const created = await agent.post('/admin/dashboard/widgets').send({ ...recipe, measure: 'people,sum:amount', filterAlsoInModuleId: senior.id });
+    expect(created.status).toBe(201);
+    expect(created.body.measures).toEqual([{ id: 'people', label: 'Number of people' }, { id: 'sum:amount', label: 'Total of Amount Granted (PHP)' }]);
+    expect(created.body.filterAlsoInModuleName).toBe('Test Module');
+
+    // One person, two releases: 1 person, 1,500 pesos. The AICS-only person is left out.
+    const data = await agent.get(`/admin/dashboard/widgets/${created.body.id}/data`);
+    expect(data.body).toEqual([{ label: 'Medicine', counts: [1, 1500] }]);
+
+    const plain = await agent.post('/admin/dashboard/widgets').send({ ...recipe, measure: 'count,sum:amount' });
+    const all = (await agent.get(`/admin/dashboard/widgets/${plain.body.id}/data`)).body;
+    expect(all).toEqual(expect.arrayContaining([{ label: 'Medicine', counts: [2, 1500] }, { label: 'Medical', counts: [1, 300] }]));
+
+    expect((await agent.post('/admin/dashboard/widgets').send({ ...recipe, chartType: 'donut', measure: 'people,sum:amount' })).status).toBe(400);
+    expect((await agent.post('/admin/dashboard/widgets').send({ ...recipe, measure: 'people,people' })).status).toBe(400);
+    expect((await agent.post('/admin/dashboard/widgets').send({ ...recipe, measure: 'count,people,sum:amount,count' })).status).toBe(400);
+    expect((await agent.post('/admin/dashboard/widgets').send({ ...recipe, filterAlsoInModuleId: aics.id })).status).toBe(400);
+  });
+
   it('a month filter narrows a number widget to that month only', async () => {
     const birth = await seedModule('birth');
     const citizen = await seedCitizen();

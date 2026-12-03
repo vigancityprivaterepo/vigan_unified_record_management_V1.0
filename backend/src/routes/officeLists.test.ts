@@ -12,6 +12,7 @@ describe('office lists (/offices/:officeId/program-gaps, /disaster-lists)', () =
   let cswd = { id: '' };
   let agri = { id: '' };
   let cswdRule = '';
+  let seniorId = '';
   let agriRule = '';
   let offRule = '';
   let evacueesId = '';
@@ -22,6 +23,7 @@ describe('office lists (/offices/:officeId/program-gaps, /disaster-lists)', () =
     const senior = await prisma.officeModule.findFirstOrThrow({ where: { officeId: cswd.id, slug: 'senior' } });
     const farmer = await prisma.officeModule.findFirstOrThrow({ where: { officeId: agri.id, slug: 'farmer' } });
     evacueesId = (await prisma.officeModule.create({ data: { officeId: agri.id, name: 'Evacuees', slug: 'evacuees' } })).id;
+    seniorId = senior.id;
     cswdRule = (await prisma.programGapRule.create({ data: { name: 'Seniors not listed', kind: 'missing', targetModuleId: senior.id, minAge: 60 } })).id;
     offRule = (await prisma.programGapRule.create({ data: { name: 'Switched off', kind: 'missing', targetModuleId: senior.id, minAge: 70, isActive: false } })).id;
     agriRule = (await prisma.programGapRule.create({ data: { name: 'Farmers rule', kind: 'missing', targetModuleId: farmer.id, minAge: 18 } })).id;
@@ -69,18 +71,19 @@ describe('office lists (/offices/:officeId/program-gaps, /disaster-lists)', () =
     const cswdAgent = await loginAgent(app, 'cswd.demo');
     const res = await cswdAgent.get(`/offices/${cswd.id}/todo`);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([{ key: `gap:${cswdRule}`, count: 1, label: 'Seniors not listed', detail: 'Not yet in this program; open the list to follow up', go: 'gaps' }]);
+    expect(res.body).toEqual([{ key: `gap:${cswdRule}`, count: 1, label: 'Seniors not listed', detail: '', go: 'gaps', moduleId: seniorId }]);
     expect((await cswdAgent.get(`/offices/${agri.id}/todo`)).status).toBe(403);
     // Agriculture's farmer rule matches the same senior (18+); it has no evacuees in a center.
     const agriTodo = (await (await loginAgent(app, 'agri.demo')).get(`/offices/${agri.id}/todo`)).body;
     expect(agriTodo.map((t: { key: string }) => t.key)).toEqual([`gap:${agriRule}`]);
   });
 
-  it('admin still sees every rule, including switched-off ones', async () => {
+  it('admin still sees every rule, including switched-off ones, but not the names behind them', async () => {
     const agent = await loginAgent(app, 'admin.demo');
     const res = await agent.get('/admin/program-gaps');
     expect(res.status).toBe(200);
     expect(res.body.rules.map((r: { id: string }) => r.id).sort()).toEqual([cswdRule, agriRule, offRule].sort());
-    expect((await agent.get(`/admin/program-gaps/${offRule}/people`)).status).toBe(200);
+    expect((await agent.get(`/admin/program-gaps/${offRule}/people`)).status).toBe(403);
+    expect((await (await loginAgent(app, 'dpo.demo')).get(`/admin/program-gaps/${offRule}/people`)).status).toBe(200);
   });
 });

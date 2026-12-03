@@ -18,6 +18,7 @@ export const adminOfficesRouter = Router();
 adminOfficesRouter.use(requireRole('admin'));
 
 const OFFICE_SELECT = {
+  homeMainModuleId: true,
   id: true,
   name: true,
   slug: true,
@@ -158,6 +159,7 @@ const updateOfficeSchema = z.object({
   accentHue: z.number().int().min(0).max(359).optional(),
   icon: z.string().trim().min(1).max(40).optional(),
   shortName: z.string().trim().max(20).nullable().optional(),
+  homeMainModuleId: z.string().uuid().nullable().optional(),
 });
 
 adminOfficesRouter.patch(
@@ -173,6 +175,13 @@ adminOfficesRouter.patch(
     if (!existing) {
       sendError(res, 404, 'NOT_FOUND', 'No such office');
       return;
+    }
+    if (parsed.data.homeMainModuleId) {
+      const main = await client.officeModule.findUnique({ where: { id: parsed.data.homeMainModuleId }, select: { officeId: true } });
+      if (main?.officeId !== existing.id) {
+        sendError(res, 400, 'VALIDATION_ERROR', 'The main action must be one of this office\'s programs');
+        return;
+      }
     }
 
     const office = await client.office.update({

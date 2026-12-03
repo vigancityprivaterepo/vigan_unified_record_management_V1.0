@@ -12,12 +12,22 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   admin: 'Administrator',
   office_staff: 'Office staff',
   viewer: 'City official (view only)',
+  dpo: 'Data Protection Officer',
+  mayor: 'City Mayor',
 };
+// DPO and mayor accounts see all personal information. Here they can be
+// created, renamed, deactivated and have a forgotten password reset, which
+// also switches a switched-off one on (the person then chooses a new
+// password at sign-in, and the DPOs and the mayor are told). Username, role
+// and deletion are done on the server (scripts/manageStaffAccount.ts).
+const OVERSIGHT = (a: StaffAccount) => a.role === 'dpo' || a.role === 'mayor';
 
-const CREATABLE_ROLES: StaffRole[] = ['admin', 'office_staff', 'viewer'];
+const CREATABLE_ROLES: StaffRole[] = ['admin', 'office_staff', 'viewer', 'dpo', 'mayor'];
 // Shown under the Role field, so whoever creates the account knows what it opens.
 const ROLE_NOTE: Partial<Record<StaffRole, string>> = {
-  viewer: 'For the mayor and other officials. Sees Overview, Visualizations, Insights and Program gaps as counts and charts only: no names, no records, no exports, and nothing can be changed.',
+  viewer: 'For councilors and other officials. Sees Overview, Visualizations, Insights and Program gaps as counts and charts only: no names, no records, no exports, and nothing can be changed.',
+  dpo: 'Sees everything, names included, answers data requests, decides data sharing and may export. Hand the password to the DPO yourself. After this, the account can only be deactivated here; other changes are made on the server.',
+  mayor: 'Sees everything, names included, but changes, exports and prints nothing. Hand the password to the mayor yourself. After this, the account can only be deactivated here; other changes are made on the server.',
 };
 
 // Suggestions only -- the Position field is free text, so any title works.
@@ -51,6 +61,8 @@ const POSITION_SUGGESTIONS = [
   'Disaster Risk Reduction Officer I',
   'City Department Head',
   'System Administrator',
+  'Data Protection Officer',
+  'City Mayor',
 ];
 
 function PositionInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -153,6 +165,8 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
     setResetting(true);
     try {
       await api.resetStaffAccountPassword(resetTarget.id, resetPassword);
+      // A DPO or mayor account comes back on with the reset.
+      if (OVERSIGHT(resetTarget) && !resetTarget.isActive) setAccounts((prev) => prev?.map((a) => (a.id === resetTarget.id ? { ...a, isActive: true } : a)) ?? prev);
       setResetTarget(null);
       setResetPassword('');
     } catch (err) {
@@ -172,9 +186,10 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
           .filter((c) => c.count > 0 || c.key === filter || offices.length > 8),
         { key: 'admin', label: 'Administrators', count: accounts.filter((a) => a.role === 'admin').length },
         { key: 'viewer', label: 'City officials', count: accounts.filter((a) => a.role === 'viewer').length },
+        { key: 'oversight', label: 'DPO and mayor', count: accounts.filter(OVERSIGHT).length },
       ]
     : [];
-  const shown = (accounts ?? []).filter((a) => (filter === 'all' ? true : filter === 'admin' || filter === 'viewer' ? a.role === filter : a.officeId === filter));
+  const shown = (accounts ?? []).filter((a) => (filter === 'all' ? true : filter === 'oversight' ? OVERSIGHT(a) : filter === 'admin' || filter === 'viewer' ? a.role === filter : a.officeId === filter));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
@@ -254,7 +269,7 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                       </td>
                       <td>
                         <span className="ws-office-chip" style={{ background: officeColor(hue, 'soft'), color: officeColor(hue, 'deep'), borderColor: officeColor(hue, 'line') }}>
-                          {a.role === 'admin' ? 'Administrator' : a.role === 'viewer' ? 'City official' : office ? shortName(office.name) : 'No office'}
+                          {a.role === 'office_staff' ? (office ? shortName(office.name) : 'No office') : ROLE_LABELS[a.role]}
                         </span>
                       </td>
                       <td>
@@ -263,9 +278,38 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>{formatSignIn(a.lastSignInAt)}</td>
                       <td>
-                        <span className={`ws-pill ${a.isActive ? 'ws-pill--linked' : 'ws-pill--muted'}`}>{a.isActive ? 'Active' : 'Deactivated'}</span>
+                        <span className={`ws-pill ${a.isActive ? 'ws-pill--linked' : 'ws-pill--muted'}`}>{a.isActive ? 'Active' : OVERSIGHT(a) ? 'Switched off' : 'Deactivated'}</span>
                       </td>
                       <td>
+                        {OVERSIGHT(a) ? (
+                          // A DPO or mayor account is switched on by the DPO, never here
+                          // (security review 2026-10-21); switching it off, renaming it and
+                          // a guarded password reset stay possible (owner, 2026-10-22).
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
+                            {a.isActive ? (
+                              <>
+                                <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
+                                  Reset password
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn--ghost ws-topbar-btn"
+                                  style={{ height: 36, color: 'var(--danger)' }}
+                                  disabled={busyId === a.id}
+                                  onClick={() => handleToggleActive(a)}
+                                >
+                                  Deactivate
+                                </button>
+                              </>
+                            ) : (
+                              // Also the way out when no DPO is switched on to do it from the bell.
+                              <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36, color: 'var(--success)' }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
+                                Switch on
+                              </button>
+                            )}
+                            <IconButton label="Edit" icon={EDIT_ICON} disabled={busyId === a.id} onClick={() => setEditTarget(a)} />
+                          </div>
+                        ) : (
                         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
                           <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
                             Reset password
@@ -282,6 +326,7 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                           <IconButton label="Edit" icon={EDIT_ICON} disabled={busyId === a.id} onClick={() => setEditTarget(a)} />
                           <IconButton label="Delete" icon={TRASH_ICON} danger disabled={busyId === a.id} onClick={() => handleDelete(a)} />
                         </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -304,8 +349,18 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
       )}
 
       {resetTarget && (
-        <Modal title="Reset password" eyebrow={resetTarget.username} onClose={() => setResetTarget(null)}>
+        <Modal title={OVERSIGHT(resetTarget) && !resetTarget.isActive ? 'Switch on and set password' : 'Reset password'} eyebrow={resetTarget.username} onClose={() => setResetTarget(null)}>
           <form onSubmit={handleConfirmReset} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {OVERSIGHT(resetTarget) && (
+              <div className="alert">
+                <div className="body">
+                  {resetTarget.isActive
+                    ? `${resetTarget.fullName} is signed out now if signed in, and must choose a new password the next time they sign in.`
+                    : `This switches ${resetTarget.fullName}'s account on with the password below. They must choose a new one the first time they sign in.`}{' '}
+                  Every DPO and the mayor are notified. Give this password to the person directly.
+                </div>
+              </div>
+            )}
             <div className="field">
               <label className="field-label" htmlFor="reset-password">
                 New password
@@ -324,7 +379,7 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
             {resetError && <div className="field-error">{resetError}</div>}
             <div className="form-actions">
               <button type="submit" className="btn btn--primary" disabled={resetting}>
-                {resetting ? 'Saving...' : 'Set password'}
+                {resetting ? 'Saving...' : OVERSIGHT(resetTarget) && !resetTarget.isActive ? 'Switch on' : 'Set password'}
               </button>
               <button type="button" className="btn btn--ghost" onClick={() => setResetTarget(null)}>
                 Cancel
@@ -372,7 +427,8 @@ function AddAccountForm({
   const [password, setPassword] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [revealed, setRevealed] = useState<{ username: string; password: string } | null>(null);
+  // password null: a DPO or mayor account, which waits for the DPO.
+  const [revealed, setRevealed] = useState<{ username: string; password: string | null } | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -385,7 +441,7 @@ function AddAccountForm({
         position: position.trim() || undefined,
         role,
         officeId: role === 'office_staff' ? officeId : undefined,
-        password: password || undefined,
+        password: role === 'dpo' || role === 'mayor' ? undefined : password || undefined,
       });
       setRevealed({ username: account.username, password: oneTimePassword });
       onCreated();
@@ -394,6 +450,26 @@ function AddAccountForm({
     } finally {
       setCreating(false);
     }
+  }
+
+  if (revealed && revealed.password === null) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="alert info">
+          <div className="body">
+            <div className="title">
+              <span className="mono">{revealed.username}</span> is waiting for the Data Protection Officer
+            </div>
+            <p style={{ marginTop: 6 }}>
+              A DPO or mayor account starts switched off. A DPO switches it on from the bell, or you use Switch on in the list and give the person the password you set.
+            </p>
+          </div>
+        </div>
+        <div className="form-actions">
+          <button type="button" className="btn btn--primary" onClick={onDone}>Done</button>
+        </div>
+      </div>
+    );
   }
 
   if (revealed) {
@@ -451,7 +527,7 @@ function AddAccountForm({
           </select>
         </div>
       )}
-      <div className="field span-2">
+      {role !== 'dpo' && role !== 'mayor' && <div className="field span-2">
         <label className="field-label" htmlFor="new-password">Password</label>
         <input
           id="new-password"
@@ -462,7 +538,7 @@ function AddAccountForm({
           placeholder="Leave blank to auto-generate"
           minLength={8}
         />
-      </div>
+      </div>}
       {error && <div className="field-error span-2">{error}</div>}
       <div className="form-actions">
         <button type="submit" className="btn btn--primary" disabled={creating || (role === 'office_staff' && !officeId)}>
@@ -488,6 +564,7 @@ function EditAccountForm({
   onSaved: (updated: StaffAccount) => void;
   onCancel: () => void;
 }) {
+  const oversight = OVERSIGHT(account);
   const [fullName, setFullName] = useState(account.fullName);
   const [position, setPosition] = useState(account.position ?? '');
   const [role, setRole] = useState<StaffRole>(account.role);
@@ -500,12 +577,13 @@ function EditAccountForm({
     setError(null);
     setSaving(true);
     try {
-      const updated = await api.updateStaffAccount(account.id, {
-        fullName,
-        position: position.trim() || null,
-        role,
-        officeId: role === 'office_staff' ? officeId : null,
-      });
+      const updated = await api.updateStaffAccount(
+        account.id,
+        // A DPO or mayor account: name and position only (the backend refuses the rest).
+        oversight
+          ? { fullName, position: position.trim() || null }
+          : { fullName, position: position.trim() || null, role, officeId: role === 'office_staff' ? officeId : null },
+      );
       onSaved(updated);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to save changes');
@@ -528,12 +606,18 @@ function EditAccountForm({
         </label>
         <PositionInput id="edit-position" value={position} onChange={setPosition} />
       </div>
+      {oversight ? (
+        <p className="ws-kpi-sub span-2" style={{ margin: 0 }}>
+          {ROLE_LABELS[account.role]}. The role and username of this account are changed on the server only.
+        </p>
+      ) : (
       <div className="field">
         <label className="field-label" htmlFor="edit-role">
           Role
         </label>
         <select id="edit-role" className="select" value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
-          {CREATABLE_ROLES.map((r) => (
+          {/* Moving an account into DPO or mayor is not done here (backend STAFF_ROLES). */}
+          {CREATABLE_ROLES.filter((r) => r !== 'dpo' && r !== 'mayor').map((r) => (
             <option key={r} value={r}>
               {ROLE_LABELS[r]}
             </option>
@@ -541,7 +625,8 @@ function EditAccountForm({
         </select>
         {ROLE_NOTE[role] && <p className="ws-kpi-sub" style={{ margin: '6px 0 0' }}>{ROLE_NOTE[role]}</p>}
       </div>
-      {role === 'office_staff' && (
+      )}
+      {!oversight && role === 'office_staff' && (
         <div className="field span-2">
           <label className="field-label" htmlFor="edit-office">
             Office

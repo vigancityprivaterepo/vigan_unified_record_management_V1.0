@@ -16,6 +16,27 @@ export function useVisualizationFormData(office?: { office: Office; modules: Off
     if (office) {
       setOffices([office.office]);
       setModulesByOffice({ [office.office.id]: office.modules });
+      // Programs other offices shared with this one through the DPO (read
+      // access, still open) can be chart sources too, listed under their
+      // own office. The server limits them to the approved barangay.
+      api
+        .officeDataShares(office.office.id)
+        .then(({ shares }) => {
+          const open = shares.filter((s) => s.state === 'approved' && s.mode === 'access');
+          if (open.length === 0) return;
+          const from = new Map<string, { office: Office; modules: OfficeModule[] }>();
+          for (const s of open) {
+            const src = s.program.office;
+            const entry = from.get(src.id) ?? { office: { id: src.id, name: `${src.name} (shared with you)`, slug: '', description: null, isActive: true }, modules: [] };
+            if (!entry.modules.some((m) => m.id === s.program.id)) {
+              entry.modules.push({ id: s.program.id, name: s.barangay ? `${s.program.name} (${s.barangay.name} only)` : s.program.name } as OfficeModule);
+            }
+            from.set(src.id, entry);
+          }
+          setOffices([office.office, ...[...from.values()].map((e) => e.office)]);
+          setModulesByOffice({ [office.office.id]: office.modules, ...Object.fromEntries([...from].map(([id, e]) => [id, e.modules])) });
+        })
+        .catch(() => {});
       return;
     }
     api

@@ -50,8 +50,13 @@ export function VisualizationForm({
   // gets unreadable fast, so the UI caps it here too, not just server-side.
   const groupBy = useToggleList(2);
   const [chartType, setChartType] = useState<WidgetChartType>(initialValues?.chartType ?? 'bar');
-  // What each bar/slice adds up: record count, or the total of a number field.
-  const [measure, setMeasure] = useState(initialValues?.measure ?? 'count');
+  // What each bar/line adds up: records, people, or the total of a number
+  // field; up to three side by side ("people helped" and "total amount").
+  // A donut is shares of one whole, so it takes one.
+  const [measures, setMeasures] = useState<string[]>(() => (initialValues?.measure ?? 'count').split(',').filter(Boolean));
+  const maxMeasures = chartType === 'donut' ? 1 : 3;
+  // "Only people also in <program>": seniors who received AICS.
+  const [filterAlsoInModuleId, setFilterAlsoInModuleId] = useState(initialValues?.filterAlsoInModuleId ?? '');
   // Narrows the underlying query without being a chart axis -- '' means
   // "not filtered" for each, distinct from groupBy which always breaks
   // every value of a dimension out.
@@ -102,7 +107,10 @@ export function VisualizationForm({
       }
       const union = [...byKey.values()];
       setModuleFields(union);
-      setMeasure((m) => (m === 'count' || m === 'people' || union.some((f) => f.fieldType === 'NUMBER' && `sum:${f.key}` === m) ? m : 'count'));
+      setMeasures((list) => {
+        const kept = list.filter((m) => m === 'count' || m === 'people' || union.some((f) => f.fieldType === 'NUMBER' && `sum:${f.key}` === m));
+        return kept.length ? kept : ['count'];
+      });
       groupBy.prune((d) => !d.startsWith('field:') || union.some((f) => `field:${f.key}` === d));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,7 +126,8 @@ export function VisualizationForm({
         sourceModuleIds: sourceModules.selected,
         groupBy: chartType === 'number' ? undefined : groupBy.selected,
         chartType,
-        measure,
+        measure: measures.slice(0, maxMeasures).join(','),
+        filterAlsoInModuleId: filterAlsoInModuleId && !sourceModules.selected.includes(filterAlsoInModuleId) ? filterAlsoInModuleId : undefined,
         filterBarangayCode: filterBarangayCode || undefined,
         filterSex: filterSex || undefined,
         filterMonth: filterMonth || undefined,
@@ -152,6 +161,14 @@ export function VisualizationForm({
             .map((f) => ({ value: `field:${f.key}`, label: f.label })),
         ];
 
+  const measureOptions = [
+    { value: 'count', label: 'Number of records' },
+    { value: 'people', label: 'Number of people' },
+    ...moduleFields.filter((f) => f.fieldType === 'NUMBER').map((f) => ({ value: `sum:${f.key}`, label: `Total of ${f.label}` })),
+  ];
+  // Programs about people, other than the ones charted.
+  const alsoInOptions = offices.flatMap((o) => modulesByOffice[o.id] ?? []).filter((m) => m.collectPersonInfo && !sourceModules.selected.includes(m.id));
+
   return (
     <form onSubmit={handleSubmit} className="form-grid">
       {error && (
@@ -182,20 +199,32 @@ export function VisualizationForm({
         </select>
       </div>
       <div className="field">
-        <label className="field-label" htmlFor={`${formId}-measure`}>
-          Measure
-        </label>
-        <select id={`${formId}-measure`} className="select" value={measure} onChange={(e) => setMeasure(e.target.value)}>
-          <option value="count">Number of records</option>
-          <option value="people">Number of people</option>
-          {moduleFields
-            .filter((f) => f.fieldType === 'NUMBER')
-            .map((f) => (
-              <option key={f.key} value={`sum:${f.key}`}>
-                Total of {f.label}
-              </option>
-            ))}
-        </select>
+        <MultiSelectDropdown
+          label={`Measures (${Math.min(measures.length, maxMeasures)}/${maxMeasures})`}
+          summary={measureOptions.filter((o) => measures.slice(0, maxMeasures).includes(o.value)).map((o) => o.label).join(', ') || 'Number of records'}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {measureOptions.map((o) => {
+              const checked = measures.slice(0, maxMeasures).includes(o.value);
+              return (
+                <Checkbox
+                  key={o.value}
+                  label={o.label}
+                  checked={checked}
+                  disabled={!checked && maxMeasures > 1 && measures.length >= maxMeasures}
+                  onChange={(c) => setMeasures((list) => {
+                    if (maxMeasures === 1) return [o.value];
+                    const next = c ? [...list.slice(0, maxMeasures), o.value] : list.filter((m) => m !== o.value);
+                    return next.length ? next : ['count'];
+                  })}
+                />
+              );
+            })}
+          </div>
+          <p style={{ fontSize: 12, color: 'var(--t-muted)', margin: '8px 0 0' }}>
+            {maxMeasures === 1 ? 'A donut chart shows one measure.' : 'Totals of a number field use their own scale on the right.'}
+          </p>
+        </MultiSelectDropdown>
       </div>
       <div className="field span-2">
         <MultiSelectDropdown
@@ -276,6 +305,14 @@ export function VisualizationForm({
             onChange={(e) => setFilterMonth(e.target.value)}
             style={{ minWidth: 160 }}
           />
+          {alsoInOptions.length > 0 && (
+            <select className="select" value={filterAlsoInModuleId} onChange={(e) => setFilterAlsoInModuleId(e.target.value)} style={{ minWidth: 220 }} aria-label="Only people also in">
+              <option value="">Everyone (not limited to another program)</option>
+              {alsoInOptions.map((m) => (
+                <option key={m.id} value={m.id}>Only people also in {m.name}</option>
+              ))}
+            </select>
+          )}
         </div>
         {moduleFields.some((f) => f.fieldType === 'SELECT') && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>

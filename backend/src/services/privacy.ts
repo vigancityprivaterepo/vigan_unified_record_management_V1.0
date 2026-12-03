@@ -55,9 +55,9 @@ function describe(r: Row): string {
 
 // A deleted staff account no longer has a row to join; its username survives
 // in the audit entry that recorded the deletion (deleted_username below).
-const who = (r: { full_name: string | null; username: string | null; deleted_username?: string | null }) =>
+export const who = (r: { full_name: string | null; username: string | null; deleted_username?: string | null }) =>
   r.full_name ?? r.username ?? (r.deleted_username ? `${r.deleted_username} (deleted account)` : 'Unknown account');
-const DELETED_USERNAME = Prisma.sql`(SELECT d.changed_fields->>'username' FROM audit_log d
+export const DELETED_USERNAME = Prisma.sql`(SELECT d.changed_fields->>'username' FROM audit_log d
   WHERE d.table_name = 'staff_account' AND d.action = 'delete' AND d.record_id = a.actor_user_id LIMIT 1)`;
 
 export async function accessHistory(client: PrismaClient, personKey: string, limit = 200): Promise<AccessEntry[]> {
@@ -85,10 +85,10 @@ export type AccessReport = {
 
 // COALESCE: an entry with no event/view field would otherwise be NULL here
 // and drop out of both the view and the export counts.
-const EXPORT_WHERE = Prisma.sql`COALESCE(a.changed_fields->>'event' = 'export_csv' OR a.changed_fields->>'view' LIKE '%export' OR a.changed_fields->>'view' LIKE '%print', false)`;
-const ROWS = Prisma.sql`COALESCE(NULLIF(a.changed_fields->>'rows', '')::int, NULLIF(a.changed_fields->>'rowCount', '')::int)`;
+export const EXPORT_WHERE = Prisma.sql`COALESCE(a.changed_fields->>'event' = 'export_csv' OR a.changed_fields->>'view' LIKE '%export' OR a.changed_fields->>'view' LIKE '%print', false)`;
+export const ROWS = Prisma.sql`COALESCE(NULLIF(a.changed_fields->>'rows', '')::int, NULLIF(a.changed_fields->>'rowCount', '')::int)`;
 
-function exportWhat(f: Record<string, unknown> | null, ruleName: string | null): string {
+export function exportWhat(f: Record<string, unknown> | null, ruleName: string | null): string {
   const view = typeof f?.view === 'string' ? f.view : '';
   if (f?.event === 'export_csv') return f.kind === 'masterlist' ? 'Exported the citizen masterlist' : 'Exported office records';
   if (view === 'export') return `Exported Program gaps: ${ruleName ?? 'a rule'}`;

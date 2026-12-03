@@ -4,6 +4,7 @@ import { sendCsv } from '../lib/csv';
 import { insertAuditLog } from '../lib/auditLog';
 import { sendError } from '../lib/errors';
 import { parsePage } from '../lib/pagination';
+import { measuresOf } from '../services/dashboardWidgets';
 import { columnsFor, EXPORT_LIMIT, history, profile, records, RECORDS_PAGE_SIZE, type Recipe } from '../services/widgetExplore';
 
 // "What is behind this chart": shared by the admin routes (any chart) and the
@@ -17,7 +18,7 @@ async function load(client: PrismaClient, widgetId: string): Promise<Loaded | nu
   const w = await client.dashboardWidget.findUnique({
     where: { id: widgetId },
     select: {
-      title: true, groupBy: true, measure: true, filterBarangayCode: true, filterSex: true, filterMonth: true, filterFieldKey: true, filterFieldValue: true,
+      title: true, groupBy: true, measure: true, filterBarangayCode: true, filterSex: true, filterMonth: true, filterFieldKey: true, filterFieldValue: true, filterAlsoInModuleId: true,
       sources: { select: { moduleId: true, module: { select: { name: true } } } },
     },
   });
@@ -26,10 +27,12 @@ async function load(client: PrismaClient, widgetId: string): Promise<Loaded | nu
     title: w.title,
     modules: w.sources.map((s) => ({ id: s.moduleId, name: s.module.name })),
     recipe: {
-      groupBy: w.groupBy, measure: w.measure,
+      // History follows the chart's first measure.
+      groupBy: w.groupBy, measure: measuresOf(w.measure)[0]!,
       filters: {
         barangayCode: w.filterBarangayCode ?? undefined, sex: w.filterSex ?? undefined, month: w.filterMonth ?? undefined,
         fieldKey: w.filterFieldKey ?? undefined, fieldValue: w.filterFieldValue ?? undefined,
+        alsoInModuleId: w.filterAlsoInModuleId ?? undefined,
       },
     },
   };

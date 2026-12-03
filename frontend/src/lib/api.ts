@@ -107,9 +107,14 @@ export type Paginated<T> = {
 
 // Every office -- CSWD/Agriculture/Civil Registry included, as of the
 // offices-as-modules unification -- shares the one office_staff role.
-export type StaffRole = 'admin' | 'office_staff' | 'viewer';
+// dpo and mayor: see lib/viewOnly.ts accessFor() for what each role may do.
+export type StaffRole = 'admin' | 'office_staff' | 'viewer' | 'dpo' | 'mayor';
 
-export type Session = { userId: string; username: string; fullName?: string; position?: string | null; role: StaffRole; officeId?: string };
+export type Session = {
+  userId: string; username: string; fullName?: string; position?: string | null; role: StaffRole; officeId?: string;
+  // Signed in with a password someone else set: choose a new one first.
+  mustChangePassword?: boolean;
+};
 
 export type FuzzyCandidate = {
   personKey: string;
@@ -356,6 +361,9 @@ export type Office = {
   icon?: string;
   // Admin-set acronym (CENRO, BPLO...); null/undefined = derived from name.
   shortName?: string | null;
+  // The program the Home page's main button registers into; null = decide
+  // from the office's programs (OfficeHomePage.tsx).
+  homeMainModuleId?: string | null;
   // Only on admin's office list -- active records across all its modules,
   // this month's, active staff accounts, and the office's modules.
   recordCount?: number;
@@ -474,13 +482,15 @@ export type DashboardWidgetPayload = {
   sourceModuleIds: string[];
   groupBy?: string[];
   chartType: WidgetChartType;
-  // 'count' (records) or 'sum:<fieldKey>' (total of a NUMBER field).
+  // 1-3 measures, comma-separated: 'count' (records), 'people', 'sum:<fieldKey>' (total of a NUMBER field).
   measure?: string;
   filterBarangayCode?: string;
   filterSex?: string;
   filterMonth?: string;
   filterFieldKey?: string;
   filterFieldValue?: string;
+  // Only people who also have a record in this program.
+  filterAlsoInModuleId?: string;
 };
 
 export type DashboardWidget = {
@@ -494,6 +504,8 @@ export type DashboardWidget = {
   sortOrder: number;
   showOnDashboard: boolean;
   measure: string;
+  // The measures in order, each with the name its series shows (lib/widgetSeries.ts).
+  measures: Array<{ id: string; label: string }>;
   // True when any source program still holds SAMPLE-tagged records.
   hasSampleData?: boolean;
   // Owning office for charts made by office staff; null = city-wide (admin).
@@ -508,10 +520,12 @@ export type DashboardWidget = {
   filterMonth: string | null;
   filterFieldKey: string | null;
   filterFieldValue: string | null;
+  filterAlsoInModuleId: string | null;
+  filterAlsoInModuleName: string | null;
 };
 
-// One row per group-by label; `counts[i]` is that label's count for
-// `widget.sourceModules[i]`.
+// One row per group-by label; `counts[i]` is that label's value for
+// series i (lib/widgetSeries.ts: program by program, measure by measure).
 export type WidgetSeriesRow = { label: string | null; counts: number[] };
 
 // What is behind a chart (backend/src/services/widgetExplore.ts).
@@ -679,7 +693,7 @@ export type DataRequest = {
 export type ImportRowResult = { row: number; name: string | null; outcome: string; errors?: string[] };
 
 // An office's Home to-do list (counts only): backend services/officeTodo.ts.
-export type TodoItem = { key: string; count: number; label: string; detail: string; go: string };
+export type TodoItem = { key: string; count: number; label: string; detail: string; go: string; moduleId?: string };
 
 // Insights page (admin): backend services/cityInsights.ts.
 export type CityInsights = {
@@ -714,11 +728,106 @@ export type CityAttention = {
   privacy: { open: number; oldestDays: number | null };
 };
 
+// One record's details: backend services/recordDetails.ts.
+export type RecordDetails = {
+  record: OfficeRecordListItem & { isArchived: boolean };
+  person: { sex: string | null; street: string | null; civilStatus: string | null } | null;
+  others: Array<{ id: string; moduleId: string; moduleName: string; createdAt: string; data: unknown }>;
+  history: Array<{ at: string; who: string; what: 'added' | 'corrected' | 'matched' | 'archived' | 'restored'; reason: string | null; changes: Array<{ field: string; from: unknown; to: unknown }> }>;
+  candidates: Array<{ personKey: string; name: string; bdate: string | null; barangay: string | null; similarity: number; exactName: boolean; sameBirthdate: boolean; programs: string[] }> | null;
+};
+
+// Data sharing between offices, decided by the DPO: backend services/dataShares.ts.
+export type ShareState = 'pending' | 'approved' | 'refused' | 'revoked' | 'expired';
+// The DPO's notifications: backend services/accessNotifications.ts.
+export type NotificationKind = 'export' | 'shared' | 'shown' | 'afterHours' | 'large' | 'passwordReset';
+export type AccessNotification = {
+  id: string; at: string; who: string; office: string | null; role: string | null;
+  what: string; rows: number | null; kinds: NotificationKind[]; unread: boolean;
+};
+// A DPO or mayor account waiting for the DPO to switch it on.
+export type WaitingAccount = { id: string; username: string; fullName: string; position: string | null; role: 'dpo' | 'mayor'; createdAt: string };
+
+// The mayor's dashboard: backend services/mayorDashboard.ts.
+export type MayorSector = 'senior' | 'pwd' | 'solo_parent' | 'fourps';
+export type MayorNeed = 'sector' | 'living' | 'income' | 'requests';
+export type MayorFilters = { view?: 'overlooked' | 'flagged'; barangayCode?: string; sector?: MayorSector; need?: MayorNeed; q?: string; page?: number };
+export type FlaggedResident = {
+  personKey: string; name: string; barangay: string | null; age: number | null;
+  sectors: MayorSector[]; needs: MayorNeed[]; urgency: number; releases12m: number; lastAssisted: string | null;
+};
+export type MayorDashboard = Paginated<FlaggedResident> & {
+  summary: {
+    flagged: number; overlooked: number; neverAssisted: number;
+    byBarangay: Array<{ code: string | null; name: string | null; flagged: number; overlooked: number }>;
+    byNeed: Array<{ key: MayorNeed; label: string; overlooked: number }>;
+  };
+};
+export type MayorResident = FlaggedResident & {
+  sex: string | null;
+  why: string[];
+  household: { head: string; members: number; living: Array<{ label: string; value: string }> };
+  assistance: Array<{ recordId: string; on: string; program: string; office: string; recipient: string; amount: number | null }>;
+  openRequests: Array<{ on: string; concern: string | null; status: string }>;
+  has: { birthdate: boolean; street: boolean };
+};
+
+export type DataShare = {
+  id: string;
+  requestingOffice: { id: string; name: string };
+  program: { id: string; name: string; office: { id: string; name: string } };
+  barangay: { code: string; name: string } | null;
+  purpose: string;
+  mode: 'export' | 'access';
+  days: number;
+  state: ShareState;
+  requestedBy: string | null;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  expiresAt: string | null;
+};
+export type SharedRecords = {
+  columns: string[];
+  total: number;
+  page: number;
+  pageSize: number;
+  expiresAt: string | null;
+  items: Array<{ id: string; name: string; birthdate: string | null; barangay: string | null; added: string; values: Array<string | null> }>;
+};
+
+// City overview page: backend services/cityOverview.ts.
+export type CityOverview = {
+  asOf: string;
+  // The year shown (null = last 12 months), and the years with data, newest first.
+  year: number | null;
+  years: number[];
+  monthStart: string;
+  kpis: {
+    citizens: { now: number; prev: number };
+    entries: { now: number; prev: number };
+    multiProgram: { now: number; nowOf: number; prev: number; prevOf: number };
+    barangays: { now: number; prev: number; total: number };
+  };
+  trend: Array<{ month: string; entries: number; newCitizens: number; citizens: number }>;
+  funnel: { registered: number; inProgram: number; inTwoPlus: number };
+  groups: Array<{ moduleId: string; name: string; office: string; officeHue: number; officeIcon: string; citizens: number }>;
+  coverage: {
+    offices: Array<{ id: string; name: string; shortName: string | null }>;
+    barangays: Array<{ code: string; name: string; residents: number; served: number; byOffice: Record<string, number> }>;
+  };
+};
+
 // Program summary report: backend services/programReport.ts.
+export type ReportCount = { name: string; count: number };
 export type ProgramReport = {
-  from: string; to: string; total: number; people: number; notLinked: number; sample: number;
-  bySex: Array<{ name: string; count: number }>; byAge: Array<{ name: string; count: number }>;
-  byBarangay: Array<{ name: string; count: number }>; byMonth: Array<{ month: string; count: number }>;
+  from: string; to: string; aboutPeople: boolean; total: number; people: number; notLinked: number; sample: number;
+  bySex: ReportCount[]; byAge: ReportCount[]; byBarangay: ReportCount[]; byMonth: Array<{ month: string; count: number }>;
+  // The program's own choice and yes/no fields (Category, Type, Barangay...), and number field totals.
+  byField: Array<{ key: string; label: string; rows: ReportCount[] }>;
+  numbers: Array<{ key: string; label: string; total: number; filled: number }>;
+  cross: { rowKey: string; rowLabel: string; colKey: string; colLabel: string; cols: string[]; rows: Array<{ name: string; counts: number[]; total: number }> } | null;
 };
 // Heritage zone (admin): backend services/heritageZone.ts.
 export type HeritageSummary = {
@@ -739,6 +848,8 @@ export const api = {
     request<Session>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   me: () => request<Session>('/auth/me'),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
   barangays: () => request<Array<{ code: string; name: string }>>('/barangays'),
 
   // --- Office (office_staff-facing) -------------------------------------------
@@ -746,6 +857,8 @@ export const api = {
   getOfficeModules: (officeId: string) => request<OfficeModule[]>(`/offices/${officeId}/modules`),
   registryLinks: (officeId: string, moduleId: string, page: number) =>
     request<RegistryLinks>(`/offices/${officeId}/modules/${moduleId}/registry-links${queryString({ page })}`),
+  recordDetails: (officeId: string, moduleId: string, recordId: string) =>
+    request<RecordDetails>(`/offices/${officeId}/modules/${moduleId}/records/${recordId}`),
   linkRegistryRecord: (officeId: string, moduleId: string, recordId: string, personKey: string) =>
     request<{ linked: number }>(`/offices/${officeId}/modules/${moduleId}/registry-links`, { method: 'POST', body: JSON.stringify({ recordId, personKey }) }),
   linkRegistrySure: (officeId: string, moduleId: string) =>
@@ -796,6 +909,24 @@ export const api = {
   exportModuleRecords: (officeId: string, moduleId: string) =>
     download(`/offices/${officeId}/modules/${moduleId}/records/export.csv`, 'records.csv'),
   exportMasterlist: () => download('/admin/citizens/export.csv', 'citizen-masterlist.csv'),
+  notifications: () => request<{ unread: number; items: AccessNotification[]; accounts: WaitingAccount[] }>('/admin/notifications'),
+  activateOversightAccount: (id: string) => request<{ oneTimePassword: string }>(`/admin/notifications/accounts/${id}/activate`, { method: 'POST' }),
+  markNotificationsSeen: () => request<void>('/admin/notifications/seen', { method: 'POST' }),
+  mayorDashboard: (f: MayorFilters) => request<MayorDashboard>(`/admin/mayor-dashboard${queryString(f)}`),
+  mayorResident: (personKey: string) => request<MayorResident>(`/admin/mayor-dashboard/residents/${personKey}`),
+  // The masked details; every call is written to the audit log.
+  mayorResidentDetails: (personKey: string) => request<{ birthdate: string | null; street: string | null }>(`/admin/mayor-dashboard/residents/${personKey}/details`),
+  dataShares: () => request<DataShare[]>('/admin/data-shares'),
+  approveDataShare: (id: string, input: { mode?: 'export' | 'access'; barangayCode?: string | null; days?: number; note?: string }) =>
+    request<DataShare>(`/admin/data-shares/${id}/approve`, { method: 'POST', body: JSON.stringify(input) }),
+  refuseDataShare: (id: string, note: string) => request<DataShare>(`/admin/data-shares/${id}/refuse`, { method: 'POST', body: JSON.stringify({ note }) }),
+  revokeDataShare: (id: string, note: string) => request<DataShare>(`/admin/data-shares/${id}/revoke`, { method: 'POST', body: JSON.stringify({ note }) }),
+  exportDataShare: (id: string) => download(`/admin/data-shares/${id}/export.csv`, 'data-share.csv'),
+  officeDataShares: (officeId: string) =>
+    request<{ shares: DataShare[]; programs: Array<{ id: string; name: string; office: { id: string; name: string } }> }>(`/offices/${officeId}/data-shares`),
+  requestDataShare: (officeId: string, input: { moduleId: string; barangayCode?: string | null; purpose: string; mode: 'export' | 'access'; days: number }) =>
+    request<DataShare>(`/offices/${officeId}/data-shares`, { method: 'POST', body: JSON.stringify(input) }),
+  sharedRecords: (officeId: string, id: string, page = 1) => request<SharedRecords>(`/offices/${officeId}/data-shares/${id}/records${queryString({ page })}`),
   // Program gaps and disaster lists: officeId set = that office's own view
   // (/offices/:id/...), unset = admin's whole-city view (/admin/...).
   accessHistory: (personKey: string) => request<{ entries: AccessEntry[] }>(`/admin/privacy/people/${personKey}/access`),
@@ -805,13 +936,15 @@ export const api = {
     request<DataRequest>('/admin/privacy/requests', { method: 'POST', body: JSON.stringify(input) }),
   updateDataRequest: (id: string, input: { status?: DataRequest['status']; response?: string | null; closedOn?: string | null }) =>
     request<DataRequest>(`/admin/privacy/requests/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
-  programReport: (officeId: string, moduleId: string, from: string, to: string) =>
-    request<ProgramReport>(`/offices/${officeId}/modules/${moduleId}/report${queryString({ from, to })}`),
-  exportProgramReport: (officeId: string, moduleId: string, from: string, to: string) =>
-    download(`/offices/${officeId}/modules/${moduleId}/report.csv${queryString({ from, to })}`, 'report.csv'),
+  programReport: (officeId: string, moduleId: string, from: string, to: string, cross?: string) =>
+    request<ProgramReport>(`/offices/${officeId}/modules/${moduleId}/report${queryString({ from, to, cross })}`),
+  exportProgramReport: (officeId: string, moduleId: string, from: string, to: string, opts: { cross?: string; sections?: string } = {}) =>
+    download(`/offices/${officeId}/modules/${moduleId}/report.csv${queryString({ from, to, ...opts })}`, 'report.csv'),
   heritage: () => request<HeritageSummary>('/admin/heritage'),
   setHeritageBarangays: (codes: string[]) => request<{ codes: string[] }>('/admin/heritage/barangays', { method: 'PUT', body: JSON.stringify({ codes }) }),
   cityAttention: () => request<CityAttention>('/admin/insights/attention'),
+  cityOverview: (filters: { barangayCode?: string; months?: number; year?: number } = {}) =>
+    request<CityOverview>(`/admin/insights/overview${queryString(filters)}`),
   cityInsights: () => request<CityInsights>('/admin/insights/questions'),
   officeTodo: (officeId: string) => request<TodoItem[]>(`/offices/${officeId}/todo`),
   officeLists: (officeId: string) => request<{ programGaps: number; disasterLists: boolean; businessRenewals: boolean }>(`/offices/${officeId}/lists`),
@@ -865,7 +998,7 @@ export const api = {
   listOffices: () => request<Office[]>('/admin/offices').then((os) => (registerShortNames(os), os)),
   createOffice: (data: { name: string; slug: string; description?: string; accentHue?: number; icon?: string; collectPersonInfo?: boolean; requiresCitizenLink?: boolean }) =>
     request<Office>('/admin/offices', { method: 'POST', body: JSON.stringify(data) }),
-  updateOffice: (id: string, data: { name?: string; description?: string | null; isActive?: boolean; accentHue?: number; icon?: string; shortName?: string | null }) =>
+  updateOffice: (id: string, data: { name?: string; description?: string | null; isActive?: boolean; accentHue?: number; icon?: string; shortName?: string | null; homeMainModuleId?: string | null }) =>
     request<Office>(`/admin/offices/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   // force=true also removes any of this office's modules that are
   // genuinely empty (no records, not used as a dashboard widget source) --
@@ -1019,7 +1152,7 @@ export const api = {
 
   staffAccounts: () => request<StaffAccount[]>('/admin/staff-accounts'),
   createStaffAccount: (data: { username: string; fullName: string; position?: string; role: StaffRole; officeId?: string; password?: string }) =>
-    request<{ account: StaffAccount; oneTimePassword: string }>('/admin/staff-accounts', {
+    request<{ account: StaffAccount; oneTimePassword: string | null; waitingForDpo?: boolean }>('/admin/staff-accounts', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

@@ -1,21 +1,33 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 
 export type ChartType = 'bar' | 'line' | 'donut' | 'number';
-export type WidgetDataRow = { label: string | null; count: number };
 
-// One row per group-by label, one count per selected module (aligned by
-// index to the `moduleIds` passed into computeWidgetData) -- lets a chart
-// show "seniors vs. PWDs vs. farmers, by barangay" as one series per
-// module sharing a barangay axis, instead of one module's data alone.
+// One row per group-by label, one value per series. A series is one
+// selected module and one measure: `counts` runs module by module, and
+// within each module measure by measure (index = moduleIndex * measures +
+// measureIndex). With one measure that is simply one count per module --
+// "seniors vs. PWDs vs. farmers, by barangay" as one series per module
+// sharing a barangay axis. With several ("people helped" and "total
+// amount"), each module gets one series per measure.
 export type WidgetSeriesRow = { label: string | null; counts: number[] };
 
 // Narrows a widget's underlying query without being a chart axis itself --
 // distinct from groupBy, which always breaks every value of a dimension
 // out as its own bar/line/label. "Farmers in just Barangay X" is a filter;
 // "Farmers by barangay" (every barangay shown) is a groupBy.
-export type WidgetFilters = { barangayCode?: string; sex?: string; month?: string; fieldKey?: string; fieldValue?: string };
+// alsoInModuleId: only people who also have a record in that program.
+export type WidgetFilters = { barangayCode?: string; sex?: string; month?: string; fieldKey?: string; fieldValue?: string; alsoInModuleId?: string };
 
 const MAX_GROUP_BY_DIMENSIONS = 2;
+
+// A chart's measures, stored comma-separated in dashboard_widget.measure
+// ("people,sum:amount_granted"); one measure is the common case, up to
+// MAX_MEASURES (owner, 2026-10-23).
+export const MAX_MEASURES = 3;
+export function measuresOf(measure: string | null | undefined): string[] {
+  const list = (measure ?? '').split(',').map((m) => m.trim()).filter(Boolean);
+  return list.length ? list.slice(0, MAX_MEASURES) : ['count'];
+}
 
 // 'count' = number of records; 'sum:<fieldKey>' = total of a NUMBER field.
 // Values that aren't plain numbers (blank, typos) are skipped, not errors.
@@ -106,6 +118,12 @@ export function filterSql(filters: WidgetFilters): { needsCitizen: boolean; clau
     // Case-insensitive: older intake uppercased dropdown values ("WALK-IN").
     clauses.push(Prisma.sql`upper(t.data ->> ${filters.fieldKey}) = upper(${filters.fieldValue})`);
   }
+  if (filters.alsoInModuleId) {
+    // Same registry citizen in the other program; records with no registry
+    // link can't be matched and drop out.
+    clauses.push(Prisma.sql`EXISTS (SELECT 1 FROM office_record o2 WHERE o2.person_key = t.person_key
+      AND o2.module_id = ${filters.alsoInModuleId}::uuid AND o2.is_archived = false)`);
+  }
   return { needsCitizen, clauses };
 }
 
@@ -120,20 +138,22 @@ async function computeModuleRows(
   moduleId: string,
   groupBy: string[],
   filters: WidgetFilters,
-  measure = 'count',
-): Promise<WidgetDataRow[]> {
-  const agg = measureSql(measure);
+  measures: string[],
+): Promise<Array<{ label: string; values: number[] }>> {
+  // m0, m1, m2: our own fixed aliases, one per measure.
+  const agg = Prisma.join(measures.map((m, i) => Prisma.sql`${measureSql(m)} AS ${Prisma.raw(`m${i}`)}`), ', ');
+  const valuesOf = (r: Record<string, unknown>) => measures.map((_, i) => Number(String(r[`m${i}`] ?? 0)));
   const { needsCitizen: filterNeedsCitizen, clauses: filterClauses } = filterSql(filters);
   const filterSqlFragment = filterClauses.length ? Prisma.sql`AND ${Prisma.join(filterClauses, ' AND ')}` : Prisma.empty;
 
   if (groupBy.length === 0) {
     const joinSql = filterNeedsCitizen ? Prisma.sql`JOIN "Citizen" c ON c.person_key = t.person_key AND c.is_archived = false` : Prisma.empty;
-    const rows = await client.$queryRaw<Array<{ count: unknown }>>(Prisma.sql`
-      SELECT ${agg} AS count FROM "office_record" t
+    const rows = await client.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
+      SELECT ${agg} FROM "office_record" t
       ${joinSql}
       WHERE t.is_archived = false AND t.module_id = ${moduleId}::uuid ${filterSqlFragment}
     `);
-    return [{ label: 'Total', count: Number(String(rows[0]?.count ?? 0)) }];
+    return [{ label: 'Total', values: valuesOf(rows[0] ?? {}) }];
   }
 
   const dims = groupBy.slice(0, MAX_GROUP_BY_DIMENSIONS).map(dimensionSql);
@@ -154,18 +174,18 @@ async function computeModuleRows(
   const barangayJoinSql = needsBarangay ? Prisma.sql`LEFT JOIN barangay b ON b.code = c.person_brgy_code` : Prisma.empty;
 
   const rows = await client.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
-    SELECT ${selectCols}, ${agg} AS count
+    SELECT ${selectCols}, ${agg}
     FROM "office_record" t
     ${joinSql}
     ${barangayJoinSql}
     WHERE t.is_archived = false AND t.module_id = ${moduleId}::uuid ${filterSqlFragment}
     GROUP BY ${groupCols}
-    ORDER BY count DESC
+    ORDER BY m0 DESC
   `);
 
   return rows.map((r) => ({
     label: dims.map((_, i) => String(r[`dim${i}`] ?? '')).join(' / '),
-    count: Number(String(r.count ?? 0)),
+    values: valuesOf(r),
   }));
 }
 
@@ -173,25 +193,34 @@ async function computeModuleRows(
 // (union of every module's own labels) so a chart can plot one series per
 // module -- consolidating, say, CSWD's three modules and Agriculture's
 // Farmer module onto the same barangay breakdown.
+// scope: per module, the filters to use, or null when the viewer may not
+// count it at all (its series stays at 0). Office charts use it for
+// programs shared through the DPO (routes/officeWidgets.ts).
 export async function computeWidgetData(
   client: PrismaClient,
   widget: { moduleIds: string[]; groupBy: string[]; filters?: WidgetFilters; measure?: string },
+  scope?: (moduleId: string, filters: WidgetFilters) => WidgetFilters | null,
 ): Promise<WidgetSeriesRow[]> {
   const filters = widget.filters ?? {};
+  const measures = measuresOf(widget.measure);
   const perModule = await Promise.all(
-    widget.moduleIds.map((moduleId) => computeModuleRows(client, moduleId, widget.groupBy, filters, widget.measure)),
+    widget.moduleIds.map((moduleId) => {
+      const f = scope ? scope(moduleId, filters) : filters;
+      return f ? computeModuleRows(client, moduleId, widget.groupBy, f, measures) : Promise.resolve([]);
+    }),
   );
+  const zeros = measures.map(() => 0);
 
-  // "Total" (no group-by, chartType 'number') -- one row, one count per
-  // module, same shape as the grouped case below so the frontend doesn't
+  // "Total" (no group-by, chartType 'number') -- one row, one value per
+  // series, same shape as the grouped case below so the frontend doesn't
   // need a separate code path.
   if (widget.groupBy.length === 0) {
-    return [{ label: 'Total', counts: perModule.map((rows) => rows[0]?.count ?? 0) }];
+    return [{ label: 'Total', counts: perModule.flatMap((rows) => rows[0]?.values ?? zeros) }];
   }
 
   const labels = [...new Set(perModule.flatMap((rows) => rows.map((r) => r.label)))];
   return labels.map((label) => ({
     label,
-    counts: perModule.map((rows) => rows.find((r) => r.label === label)?.count ?? 0),
+    counts: perModule.flatMap((rows) => rows.find((r) => r.label === label)?.values ?? zeros),
   }));
 }

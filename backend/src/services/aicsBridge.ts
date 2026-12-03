@@ -245,7 +245,14 @@ async function syncHousehold(client: PrismaClient, headKey: string, person: Aics
 export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
   if (running) throw new Error('A sync with AICS is already running');
   running = true;
-  const state = await getBridgeState();
+  let state: BridgeState;
+  try {
+    state = await getBridgeState();
+  } catch (err) {
+    // The database is not reachable (the server can start before it): let the next run try.
+    running = false;
+    throw err;
+  }
   const result: BridgeResult = { received: 0, added: 0, newCitizens: 0, citizensFilledIn: 0, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0 };
   try {
     const module = await client.officeModule.findFirst({

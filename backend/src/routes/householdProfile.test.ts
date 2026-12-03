@@ -28,7 +28,7 @@ describe("a household's living conditions", () => {
 
   it('is empty until recorded, then saved and shown with the household', async () => {
     const { head } = await family();
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
 
     const before = await agent.get(`/admin/households/${head.personKey}`);
     expect(before.status).toBe(200);
@@ -45,7 +45,7 @@ describe("a household's living conditions", () => {
 
   it('keeps the answers a later save leaves out, clears one sent as null, and logs what changed', async () => {
     const { head } = await family();
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     await agent.put(`/admin/households/${head.personKey}/profile`).send({ waterSource: 'piped_dwelling', electricity: 'yes' });
     const res = await agent.put(`/admin/households/${head.personKey}/profile`).send({ toiletFacility: 'flush_septic', electricity: null });
     expect(res.body.values).toMatchObject({ waterSource: 'piped_dwelling', toiletFacility: 'flush_septic', electricity: null });
@@ -58,14 +58,14 @@ describe("a household's living conditions", () => {
 
   it('refuses an answer that is not on the list, and a person who heads no household', async () => {
     const { head, spouse } = await family();
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     expect((await agent.put(`/admin/households/${head.personKey}/profile`).send({ waterSource: 'river' })).status).toBe(400);
     expect((await agent.put(`/admin/households/${head.personKey}/profile`).send({ income: 'low' })).status).toBe(400);
     expect((await agent.put(`/admin/households/${spouse.personKey}/profile`).send({ electricity: 'yes' })).status).toBe(404);
     expect(await profileOf(head.personKey)).toBeNull();
   });
 
-  it('is only for the administrator', async () => {
+  it('is not for office staff', async () => {
     const { head } = await family();
     const staff = await loginAgent(app, 'cswd.demo');
     expect((await staff.put(`/admin/households/${head.personKey}/profile`).send({ electricity: 'yes' })).status).toBe(403);
@@ -73,8 +73,8 @@ describe("a household's living conditions", () => {
 
   it('goes to the new head when Civil Registry records the death of the head', async () => {
     const { head, spouse } = await family();
-    const admin = await loginAgent(app, 'admin.demo');
-    await admin.put(`/admin/households/${head.personKey}/profile`).send({ roofMaterial: 'metal_sheet' });
+    const dpo = await loginAgent(app, 'dpo.demo');
+    await dpo.put(`/admin/households/${head.personKey}/profile`).send({ roofMaterial: 'metal_sheet' });
 
     const death = await prisma.officeModule.findFirstOrThrow({ where: { slug: 'death', office: { slug: 'civil_registry' } } });
     const civil = await loginAgent(app, 'civilreg.demo');
@@ -85,29 +85,29 @@ describe("a household's living conditions", () => {
 
     expect(await profileOf(head.personKey)).toBeNull();
     expect(await profileOf(spouse.personKey)).toMatchObject({ roofMaterial: 'metal_sheet' });
-    const shown = await admin.get(`/admin/households/${spouse.personKey}`);
+    const shown = await dpo.get(`/admin/households/${spouse.personKey}`);
     expect(shown.body.profile.values.roofMaterial).toBe('metal_sheet');
   });
 
   it('follows a merge of two records of the head, unless the kept record has its own', async () => {
     const { head } = await family();
     const duplicate = await person('DOMINGO', 'RAMON', '1955-01-01');
-    const admin = await loginAgent(app, 'admin.demo');
-    await admin.put(`/admin/households/${head.personKey}/profile`).send({ wallMaterial: 'concrete' });
+    const dpo = await loginAgent(app, 'dpo.demo');
+    await dpo.put(`/admin/households/${head.personKey}/profile`).send({ wallMaterial: 'concrete' });
 
     await prisma.$transaction((tx) => mergeCitizens(tx, duplicate.personKey, head.personKey, actor));
     expect(await profileOf(duplicate.personKey)).toMatchObject({ wallMaterial: 'concrete' });
 
     // The other way round: both have one, the kept record's stays.
     const other = await person('REYES', 'JUAN', '1960-01-01', { personIsHead: true });
-    await admin.put(`/admin/households/${other.personKey}/profile`).send({ wallMaterial: 'wood_bamboo' });
+    await dpo.put(`/admin/households/${other.personKey}/profile`).send({ wallMaterial: 'wood_bamboo' });
     await prisma.$transaction((tx) => mergeCitizens(tx, other.personKey, duplicate.personKey, actor));
     expect(await profileOf(other.personKey)).toMatchObject({ wallMaterial: 'wood_bamboo' });
   });
 
   it('is removed when the household is disbanded', async () => {
     const solo = await person('LAZO', 'MARIA', '1964-01-01', { personIsHead: true });
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     await agent.put(`/admin/households/${solo.personKey}/profile`).send({ internetAccess: 'none' });
     expect((await agent.delete(`/admin/households/${solo.personKey}`)).status).toBe(204);
     expect(await profileOf(solo.personKey)).toBeNull();

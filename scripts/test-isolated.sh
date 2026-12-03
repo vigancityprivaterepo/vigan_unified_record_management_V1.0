@@ -16,12 +16,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DOC_DIR="$(mktemp -d)"
 
 cleanup() {
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  docker rm -f -v "$NAME" >/dev/null 2>&1 || true
   rm -rf "$DOC_DIR"
 }
 trap cleanup EXIT
 
-docker rm -f "$NAME" >/dev/null 2>&1 || true
+docker rm -f -v "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -p "127.0.0.1:${PORT}:5432" \
   -e POSTGRES_USER=vigan -e POSTGRES_PASSWORD=test_only_not_a_secret -e POSTGRES_DB=vigan_ucrms \
   postgres:15.8-alpine >/dev/null

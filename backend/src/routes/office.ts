@@ -16,6 +16,8 @@ import { requireOfficeAccess } from '../middleware/auth';
 import { allModuleRecords, listModuleRecords, parseStatus, type RecordStatus } from '../services/officeRecordList';
 import { applyDeath, DEATH_SLUG, undoDeath } from '../services/deathEffects';
 import { parseIntake, submitIntake } from '../services/intakeSubmission';
+import { recordDetails } from '../services/recordDetails';
+import { activeAccessShares } from '../services/dataShares';
 
 // The staff-facing side of every office -- CSWD/Agriculture/Civil Registry
 // included as of the offices-as-modules unification, not just
@@ -24,7 +26,7 @@ import { parseIntake, submitIntake } from '../services/intakeSubmission';
 // :officeId -- see that middleware's comment in middleware/auth.ts.
 export const officeRouter = Router();
 
-const OFFICE_SELECT = { id: true, name: true, shortName: true, slug: true, description: true, isActive: true, accentHue: true, icon: true } as const;
+const OFFICE_SELECT = { id: true, name: true, shortName: true, slug: true, description: true, isActive: true, accentHue: true, icon: true, homeMainModuleId: true } as const;
 const MODULE_SELECT = {
   id: true,
   name: true,
@@ -121,7 +123,12 @@ async function requireModuleInOffice(
 
 officeRouter.get('/:officeId/modules/:moduleId/fields', requireOfficeAccess, async (req, res) => {
   const client = getPrismaForRole(req.session.role!);
-  const officeModule = await requireModuleInOffice(client, req.params.officeId, req.params.moduleId);
+  // Also a program shared with this office (for its charts): the form's
+  // questions only, no records.
+  const officeModule = (await requireModuleInOffice(client, req.params.officeId, req.params.moduleId))
+    ?? ((await activeAccessShares(client, req.params.officeId!)).has(req.params.moduleId!)
+      ? await client.officeModule.findUnique({ where: { id: req.params.moduleId } })
+      : null);
   if (!officeModule) {
     sendError(res, 404, 'NOT_FOUND', 'No such program');
     return;
@@ -249,11 +256,33 @@ officeRouter.get('/:officeId/modules/:moduleId/records', requireOfficeAccess, as
   res.json(result);
 }));
 
+// One record's details (services/recordDetails.ts). Opening it is logged like
+// any other look at a person.
+// The id pattern keeps sibling paths such as records/export.csv out of this route.
+officeRouter.get('/:officeId/modules/:moduleId/records/:recordId([0-9a-f-]{36})', requireOfficeAccess, asyncHandler(async (req, res) => {
+  const client = getPrismaForRole(req.session.role!);
+  const officeModule = await requireModuleInOffice(client, req.params.officeId, req.params.moduleId);
+  if (!officeModule || !z.string().uuid().safeParse(req.params.recordId).success) {
+    sendError(res, 404, 'NOT_FOUND', 'No such record');
+    return;
+  }
+  const details = await recordDetails(client, getPrismaForRole('admin'), officeModule, req.params.recordId!);
+  if (!details) {
+    sendError(res, 404, 'NOT_FOUND', 'No such record');
+    return;
+  }
+  await insertAuditLog(client, {
+    tableName: 'OfficeRecord', recordId: details.record.id, action: 'read', actorUserId: req.session.userId, actorRole: req.session.role,
+    changedFields: { view: 'record_details', moduleId: officeModule.id, personKeys: details.personKey ? [details.personKey] : [] },
+  });
+  res.json(details);
+}));
+
 const STATUS_LABEL: Record<RecordStatus, string> = {
-  linked: 'Linked to registry',
-  new: 'New citizen added',
-  unlinked: 'Not linked',
-  review: 'Awaiting administrator review',
+  linked: 'Matched to a resident',
+  new: 'New resident',
+  unlinked: 'Needs matching',
+  review: 'Admin checking',
 };
 
 // CSV of every active record in one module, with the module's own form

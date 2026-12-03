@@ -26,7 +26,24 @@ DATABASE_URL="postgresql://vigan:<db_password>@localhost:<POSTGRES_PORT>/vigan_u
   npm run db:manage-staff -- reset-password <username>
 ```
 
-Roles: `cswd_staff`, `agri_staff`, `civil_registry_staff`, `admin`.
+Roles: `admin`, `office_staff`, `viewer`, `dpo`, `mayor`. Most accounts are
+managed in the web app (Staff accounts). The administrator may create
+`dpo` and `mayor` accounts there too, but because those two see all personal
+information the web app afterwards only lets the administrator deactivate or
+reactivate them; editing, password resets and deletion are done only here
+(owner decision 2026-10-20, RA 10173). Creating one from the server:
+
+```bash
+npm run db:manage-staff -- create dpo.vigan "Name of the DPO" dpo
+npm run db:manage-staff -- create mayor.vigan "Name of the Mayor" mayor
+```
+
+What each role may do is enforced in `backend/src/middleware/auth.ts`
+(`PERSONAL`, `oversightMay`): the administrator runs the system without
+seeing personal information; the DPO and the mayor read everything; the DPO
+also answers data requests, decides data sharing between offices, exports,
+and makes registry corrections; the mayor changes, exports and prints
+nothing.
 `create` and `reset-password` print a one-time password to stdout — hand it
 to the staff member directly, out of band; it's never stored in plaintext,
 only its bcrypt hash. `deactivate` blocks future logins immediately but

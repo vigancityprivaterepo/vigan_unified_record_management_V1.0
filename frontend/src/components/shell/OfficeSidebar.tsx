@@ -1,14 +1,19 @@
+import { useEffect, useRef, useState } from 'react';
 import logoUrl from '@/logo.png';
 import { Icon } from '@/components/Icon';
 import type { Office, OfficeModule } from '@/lib/api';
-import { officeAppearance, officeColor } from '@/lib/officeTheme';
+import { moduleIcon, officeAppearance, officeColor } from '@/lib/officeTheme';
 import { adminShortName } from '@/lib/shortNames';
 
-export type OfficeTab = 'home' | 'charts' | 'gaps' | 'disaster' | 'renewals' | `intake:${string}` | `records:${string}`;
+export type OfficeTab = 'home' | 'charts' | 'gaps' | 'disaster' | 'renewals' | 'sharing' | `intake:${string}` | `records:${string}`;
 
-// Scoped navigation for one office: its identity at the top, then one
-// "New registration" + "Records" pair per module. Nothing from other offices
-// or admin ever appears here.
+// Scoped navigation for one office: its identity, the office's pages, then
+// one line per program or module that opens its records. Registering is on
+// Home (the main button) and on each Records page, not repeated here. It stays short
+// however many programs an office runs; past FIND_AT programs a filter box
+// appears. Nothing from other offices or admin ever appears here.
+const FIND_AT = 8;
+
 export function OfficeSidebar({
   office,
   modules,
@@ -28,8 +33,10 @@ export function OfficeSidebar({
   footer: React.ReactNode;
 }) {
   const { icon } = officeAppearance(office);
-  const multi = modules.length > 1;
   const short = office ? shortName(office.name) : 'Office';
+  const [find, setFind] = useState('');
+  const shown = find.trim() ? modules.filter((m) => m.name.toLowerCase().includes(find.trim().toLowerCase())) : modules;
+  const openProgram = activeTab.startsWith('records:') || activeTab.startsWith('intake:') ? activeTab.split(':')[1] : null;
 
   return (
     <aside className="d-sidebar ws-rail--office">
@@ -53,30 +60,86 @@ export function OfficeSidebar({
         {!!lists?.programGaps && <NavButton active={activeTab === 'gaps'} icon="target" label="Program gaps" onClick={() => onSelect('gaps')} />}
         {lists?.disasterLists && <NavButton active={activeTab === 'disaster'} icon="alert" label="Disaster lists" onClick={() => onSelect('disaster')} />}
         {lists?.businessRenewals && <NavButton active={activeTab === 'renewals'} icon="store" label="Business renewals" onClick={() => onSelect('renewals')} />}
-        {modules.map((m) => (
-          <div key={m.id}>
-            <div className="nav-label">{m.name}</div>
-            <NavButton
-              active={activeTab === `intake:${m.id}`}
-              icon="plus"
-              label={multi ? 'New registration' : `Register: ${m.name}`}
-              onClick={() => onSelect(`intake:${m.id}`)}
-            />
-            <NavButton
-              active={activeTab === `records:${m.id}`}
-              icon="list"
-              label="Records"
-              count={counts[m.id]}
-              onClick={() => onSelect(`records:${m.id}`)}
-            />
-          </div>
+        {/* Other offices' data, through the DPO (RA 10173). */}
+        <NavButton active={activeTab === 'sharing'} icon="link" label="Data sharing" onClick={() => onSelect('sharing')} />
+        {modules.length > 0 && <div className="nav-label">Programs / Modules</div>}
+        {modules.length > FIND_AT && (
+          <label className="ws-nav-find">
+            <Icon name="search" size={16} />
+            <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a program or module" aria-label="Find a program or module" />
+          </label>
+        )}
+        {shown.map((m) => (
+          <NavButton
+            key={m.id}
+            active={openProgram === m.id}
+            icon={moduleIcon(m)}
+            label={m.name}
+            count={counts[m.id]}
+            onClick={() => onSelect(`records:${m.id}`)}
+          />
         ))}
+        {modules.length > FIND_AT && shown.length === 0 && <p className="ws-nav-none">Nothing matches.</p>}
       </nav>
 
       <div className="sidebar-footer">
         {footer}
       </div>
     </aside>
+  );
+}
+
+// Home's main button when no main action is set: straight to the form when
+// the office runs one program, otherwise a chooser (with a filter once the
+// list is long).
+export function NewRegistration({ modules, active, onPick }: { modules: OfficeModule[]; active: boolean; onPick: (moduleId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const only = modules.length === 1 ? modules[0]! : null;
+  const list = q.trim() ? modules.filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase())) : modules;
+  const pick = (id: string) => { setOpen(false); setQ(''); onPick(id); };
+
+  return (
+    <div className="ws-picker ws-newreg" ref={box}>
+      <button
+        type="button"
+        className={`btn btn--primary ws-newreg-btn${active ? ' is-on' : ''}`}
+        aria-haspopup={only ? undefined : 'menu'}
+        aria-expanded={only ? undefined : open}
+        onClick={() => (only ? pick(only.id) : setOpen((v) => !v))}
+      >
+        <Icon name="plus" size={16} strokeWidth={2.4} />
+        New registration
+      </button>
+      {open && !only && (
+        <div className="ws-picker-menu" role="menu" aria-label="Register in which program or module">
+          {modules.length > 6 && (
+            <label className="ws-picker-search">
+              <Icon name="search" size={15} />
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a program or module" aria-label="Find a program or module" />
+            </label>
+          )}
+          <div className="ws-picker-list">
+            {list.map((m) => (
+              <button key={m.id} type="button" role="menuitem" className="ws-picker-item" onClick={() => pick(m.id)}>
+                <Icon name={moduleIcon(m)} size={16} />
+                {m.name}
+              </button>
+            ))}
+            {list.length === 0 && <p className="ws-nav-none">Nothing matches.</p>}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

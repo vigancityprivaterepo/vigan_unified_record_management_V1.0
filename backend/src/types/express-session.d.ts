@@ -11,5 +11,8 @@ declare module 'express-session' {
     // Only set when role === 'office_staff' -- which dynamic office this
     // session is scoped to.
     officeId?: string;
+    // Signed in with a password someone else set; only /auth works until a
+    // new one is chosen (routes/auth.ts).
+    mustChangePassword?: boolean;
   }
 }

@@ -1,10 +1,11 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import express from 'express';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { prisma } from '../lib/prisma';
-import { splitMemberName } from '../services/aicsBridge';
+import { splitMemberName, syncAics } from '../services/aicsBridge';
+import * as config from '../services/config';
 import { setSetting } from '../services/config';
 import { loginAgent } from '../testUtils/loginAgent';
 import { resetDb } from '../testUtils/resetDb';
@@ -394,6 +395,16 @@ describe('pulling released assistance from AICS', () => {
     expect(res.body.error.message).toContain('AICS answered 401');
     const status = await agent.get('/admin/aics-bridge');
     expect(status.body).toMatchObject({ since: '2026-09-03T03:00:00.000Z', lastError: expect.stringContaining('401') });
+  });
+
+  it('pulls again after a run that could not reach the database', async () => {
+    const agent = await loginAgent(app, 'admin.demo');
+    const down = vi.spyOn(config, 'getSetting').mockRejectedValueOnce(new Error('database is starting up'));
+    await expect(syncAics(prisma)).rejects.toThrow('database is starting up');
+    down.mockRestore();
+    const res = await agent.post('/admin/aics-bridge/sync');
+    expect(res.status).toBe(200);
+    expect(res.body.lastResult).toMatchObject({ received: 3, added: 3 });
   });
 
   it('is off without the address and key, and for the administrator only', async () => {

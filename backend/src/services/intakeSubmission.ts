@@ -48,6 +48,29 @@ export const coreSchema = z.object({
 
 export type IntakeModule = { id: string; slug: string; requiresCitizenLink: boolean; collectPersonInfo: boolean };
 
+// A program whose records may stand without a registry link (Birth, lists
+// handed over from paper such as livelihood recipients) may also leave the
+// birthdate out (owner decision 2026-10-20). Such a record cannot be matched
+// to a citizen, so it is saved as "Not linked" and linked by hand later
+// (Link to registry). Programs that require the link still require it.
+const optionalBdate = z.preprocess((v) => (v === '' || v == null ? undefined : v), z.coerce.date().optional());
+const looseCoreSchema = coreSchema.extend({ bdate: optionalBdate });
+
+// Plain messages for staff, shown under the field (registration form) or
+// next to the row (Import). Zod's own wording ("Expected number, received
+// nan") is for developers.
+const plainErrors: z.ZodErrorMap = (issue, ctx) => {
+  const i = issue as { code: string; received?: string; expected?: string; type?: string; validation?: unknown };
+  const missing = i.received === 'undefined' || i.received === 'null';
+  if ((i.code === 'invalid_type' && missing) || (i.code === 'too_small' && i.type === 'string')) return { message: 'Required' };
+  if (i.code === 'invalid_date' || i.expected === 'date') return { message: 'Enter a real date' };
+  if (i.expected === 'number') return { message: 'Enter a number' };
+  if (i.code === 'invalid_enum_value') return { message: 'Pick one of the choices' };
+  if (i.code === 'invalid_string' && i.validation === 'email') return { message: 'Enter an email address, like name@example.com' };
+  if (i.code === 'too_big' && i.type === 'string') return { message: 'Too long' };
+  return { message: ctx.defaultError };
+};
+
 export type ParsedIntake =
   | { ok: true; core: Record<string, unknown>; data: Record<string, unknown> }
   | { ok: false; message: string; details: unknown };
@@ -57,12 +80,12 @@ export type ParsedIntake =
 export function parseIntake(module: IntakeModule, jsonFieldDefs: DynamicFieldDef[], rawCore: unknown, rawFields: unknown): ParsedIntake {
   let core: Record<string, unknown> = {};
   if (module.collectPersonInfo) {
-    const parsedCore = coreSchema.safeParse(rawCore);
-    if (!parsedCore.success) return { ok: false, message: 'Check the person\'s details', details: parsedCore.error.flatten() };
+    const parsedCore = (module.requiresCitizenLink ? coreSchema : looseCoreSchema).safeParse(rawCore, { errorMap: plainErrors });
+    if (!parsedCore.success) return { ok: false, message: 'Check the person\'s details', details: { part: 'person', ...parsedCore.error.flatten() } };
     core = uppercaseStrings(parsedCore.data as unknown as Record<string, unknown>);
   }
-  const fieldsParsed = buildDynamicFieldsSchema(jsonFieldDefs).safeParse(rawFields);
-  if (!fieldsParsed.success) return { ok: false, message: 'Check the form fields', details: fieldsParsed.error.flatten() };
+  const fieldsParsed = buildDynamicFieldsSchema(jsonFieldDefs).safeParse(rawFields, { errorMap: plainErrors });
+  if (!fieldsParsed.success) return { ok: false, message: 'Check the form fields', details: { part: 'fields', ...fieldsParsed.error.flatten() } };
   return { ok: true, core, data: uppercaseFreeText(fieldsParsed.data, jsonFieldDefs) };
 }
 
@@ -92,13 +115,15 @@ export async function submitIntake(
     return { kind: 'recorded', recordId: record.recordId };
   }
 
-  const shouldLink = module.requiresCitizenLink || Boolean(core.linkToCitizen);
+  // Without a birthdate there is nothing safe to match on: save unlinked.
+  const shouldLink = (module.requiresCitizenLink || Boolean(core.linkToCitizen)) && core.bdate != null;
   if (!shouldLink) {
     const record = await createOfficeRecord(
       client,
       module.id,
       null,
-      { lname: core.lname, fname: core.fname, mname: core.mname, bdate: core.bdate },
+      // The barangay is kept so whoever links the record later can compare it.
+      { lname: core.lname, fname: core.fname, mname: core.mname, bdate: core.bdate ?? null, brgyCode: core.brgyCode ?? null },
       data,
       actorUserId,
     );

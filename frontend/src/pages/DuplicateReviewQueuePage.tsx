@@ -1,8 +1,12 @@
+import { Icon } from '@/components/Icon';
+import { Modal } from '@/components/Modal';
+import { ThresholdSettingsSection } from '@/pages/DuplicateMatchingPage';
 import { useEffect, useState } from 'react';
 import { RegistryDuplicates } from '@/components/RegistryDuplicates';
 import { api, ApiError, type ReviewQueueItem } from '@/lib/api';
 
 export function DuplicateReviewQueuePage() {
+  const [tuning, setTuning] = useState(false);
   const [items, setItems] = useState<ReviewQueueItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -48,7 +52,16 @@ export function DuplicateReviewQueuePage() {
         <div className="hero-text">
           <h1 className="hero-title">Duplicate review</h1>
         </div>
+        {/* How close two registrations must be to come here (was its own page). */}
+        <button type="button" className="btn btn--ghost" onClick={() => setTuning(true)}>
+          <Icon name="sliders" size={16} /> Matching settings
+        </button>
       </div>
+      {tuning && (
+        <Modal title="Matching settings" eyebrow="Duplicate review" onClose={() => setTuning(false)}>
+          <ThresholdSettingsSection />
+        </Modal>
+      )}
 
       {error && (
         <div className="alert danger">

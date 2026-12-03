@@ -138,6 +138,12 @@ function reportRange(req: Request, res: Response): { from: string; to: string } 
   return { from, to };
 }
 
+// ?cross=rowField,colField: one two-way table of two of the program's choice fields.
+function reportCross(req: Request): { cross?: [string, string] } {
+  const [a, b] = typeof req.query.cross === 'string' ? req.query.cross.split(',') : [];
+  return a && b ? { cross: [a, b] } : {};
+}
+
 async function reportModule(req: Request, res: Response) {
   const client = getPrismaForRole(req.session.role!);
   const module = await client.officeModule.findUnique({ where: { id: req.params.moduleId }, include: { office: { select: { name: true } } } });
@@ -153,7 +159,7 @@ officeImportRouter.get(
     if (!range) return;
     const m = await reportModule(req, res);
     if (!m) return;
-    res.json(await programReport(m.client, m.module.id, range.from, range.to));
+    res.json(await programReport(m.client, m.module.id, range.from, range.to, reportCross(req)));
   }),
 );
 
@@ -165,15 +171,28 @@ officeImportRouter.get(
     if (!range) return;
     const m = await reportModule(req, res);
     if (!m) return;
-    const r = await programReport(m.client, m.module.id, range.from, range.to);
-    const rows: Array<[string, string, number]> = [
-      ['Total', 'Records', r.total], ['Total', 'Registry citizens', r.people], ['Total', 'Records not linked to the registry', r.notLinked], ['Total', 'Sample records', r.sample],
-      ...r.bySex.map((x): [string, string, number] => ['Sex', x.name, x.count]),
-      ...r.byAge.map((x): [string, string, number] => ['Age group', x.name, x.count]),
-      ...r.byBarangay.map((x): [string, string, number] => ['Barangay', x.name, x.count]),
-      ...r.byMonth.map((x): [string, string, number] => ['Month', x.month, x.count]),
+    const r = await programReport(m.client, m.module.id, range.from, range.to, reportCross(req));
+    // ?sections=month,field:category,... picks what goes in (the report
+    // dialog's checkboxes); without it, everything that applies.
+    const picked = typeof req.query.sections === 'string' ? new Set(req.query.sections.split(',')) : null;
+    const want = (s: string) => !picked || picked.has(s);
+    type Row = [string, string, number | string];
+    const rows: Row[] = [
+      ['Total', 'Records', r.total],
+      ...(r.aboutPeople ? [['Total', 'Registry citizens', r.people], ['Total', 'Records not linked to the registry', r.notLinked]] as Row[] : []),
+      ...(r.sample ? [['Total', 'Sample records', r.sample]] as Row[] : []),
+      ...(r.aboutPeople && want('sex') ? r.bySex.map((x): Row => ['Sex', x.name, x.count]) : []),
+      ...(r.aboutPeople && want('age') ? r.byAge.map((x): Row => ['Age group', x.name, x.count]) : []),
+      ...(r.aboutPeople && want('barangay') ? r.byBarangay.map((x): Row => ['Barangay (registry)', x.name, x.count]) : []),
+      ...r.byField.filter((f) => want(`field:${f.key}`)).flatMap((f) => f.rows.map((x): Row => [f.label, x.name, x.count])),
+      ...(want('numbers') ? r.numbers.map((n): Row => ['Total of', n.label, n.total]) : []),
+      ...(want('month') ? r.byMonth.map((x): Row => ['Month registered', x.month, x.count]) : []),
     ];
+    // The two-way table goes below the counts, as its own grid.
+    const grid: Array<Array<string | number>> = r.cross && want('cross')
+      ? [[], [`${r.cross.rowLabel} (rows) by ${r.cross.colLabel} (columns)`, ...r.cross.cols, 'Total'], ...r.cross.rows.map((x) => [x.name, ...x.counts, x.total])]
+      : [];
     sendCsv(res, `${m.module.slug}-report-${range.from}-to-${range.to}.csv`, ['Group', 'Item', 'Count'],
-      [[`${m.module.office.name}: ${m.module.name}`, `${range.from} to ${range.to}`, ''], ...rows]);
+      [[`${m.module.office.name}: ${m.module.name}`, `${range.from} to ${range.to}`, ''], ...rows, ...grid]);
   }),
 );

@@ -1,3 +1,4 @@
+import type { StaffRole } from '@prisma/client';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { insertAuditLog } from '../lib/auditLog';
@@ -15,7 +16,37 @@ import { requireRole } from '../middleware/auth';
 export const adminUsersRouter = Router();
 adminUsersRouter.use(requireRole('admin'));
 
+// Roles an account can be switched to from the web app.
 const STAFF_ROLES = ['admin', 'office_staff', 'viewer'] as const;
+// The administrator may also create DPO and mayor accounts (owner decision
+// 2026-10-20). Once created, those accounts see all personal information, so
+// the administrator may switch them off, correct their name and position,
+// and reset a forgotten password (owner decision 2026-10-22), which also
+// switches a switched-off account back on: otherwise the only DPO, once
+// off, could never be switched on again. Not a plain reactivate (it would
+// come back with a password nobody holds), not their username or role, and
+// no deleting. A reset is guarded instead of refused: the person must choose a new password
+// at their next sign-in, so an administrator who signs in with it first
+// locks the real owner out, and every DPO's bell and the mayor's show it.
+const CREATE_ROLES = [...STAFF_ROLES, 'dpo', 'mayor'] as const;
+const OVERSIGHT_ROLES: StaffRole[] = ['dpo', 'mayor'];
+const OVERSIGHT_EDITABLE = ['fullName', 'position'];
+
+adminUsersRouter.use('/:id', asyncHandler(async (req, res, next) => {
+  if (req.method === 'GET' || !z.string().uuid().safeParse(req.params.id).success) { next(); return; }
+  // Switching an oversight account off stays possible (an emergency); back
+  // on goes through a reset (below) or the DPO's bell
+  // (routes/adminNotifications.ts).
+  if (/\/(deactivate|reset-password)\/?$/.test(req.path)) { next(); return; }
+  const nameOnly = req.method === 'PATCH' && req.path === '/' && Object.keys(req.body ?? {}).every((k) => OVERSIGHT_EDITABLE.includes(k));
+  if (nameOnly) { next(); return; }
+  const target = await getPrismaForRole('admin').staffAccount.findUnique({ where: { id: req.params.id }, select: { role: true } });
+  if (target && OVERSIGHT_ROLES.includes(target.role)) {
+    sendError(res, 403, 'OVERSIGHT_ACCOUNT', 'For a DPO or mayor account you can change the name and position, reset the password (which also switches it on) or deactivate it.');
+    return;
+  }
+  next();
+}));
 
 const STAFF_LIST_SELECT = {
   id: true,
@@ -55,7 +86,7 @@ const createSchema = z
     username: z.string().trim().min(3).max(64),
     fullName: z.string().trim().min(1).max(200),
     position: z.string().trim().max(120).optional(),
-    role: z.enum(STAFF_ROLES),
+    role: z.enum(CREATE_ROLES),
     officeId: z.string().uuid().optional(),
     // Admin can set the account's password directly instead of only ever
     // getting a generated one -- left blank, one is still generated same
@@ -98,11 +129,15 @@ adminUsersRouter.post(
       }
     }
 
-    const password = parsed.data.password ?? generatePassword();
+    // A DPO or mayor account starts switched off, with a password nobody
+    // sees: an active DPO switches it on and gets the first password to
+    // hand over (security review 2026-10-21).
+    const oversight = OVERSIGHT_ROLES.includes(role as StaffRole);
+    const password = oversight ? generatePassword() : parsed.data.password ?? generatePassword();
     const passwordHash = await hashPassword(password);
 
     const created = await client.staffAccount.create({
-      data: { username, fullName, position, role, officeId, passwordHash },
+      data: { username, fullName, position, role, officeId, passwordHash, isActive: !oversight },
       select: STAFF_LIST_SELECT,
     });
 
@@ -112,12 +147,13 @@ adminUsersRouter.post(
       action: 'insert',
       actorUserId: req.session.userId,
       actorRole: req.session.role,
-      changedFields: { username, fullName, position, role, officeId },
+      changedFields: { username, fullName, position, role, officeId, ...(oversight ? { waitingForDpo: true } : {}) },
     });
 
     // The one and only time this password exists outside its bcrypt hash --
-    // never logged, never stored, gone once this response is sent.
-    res.status(201).json({ account: created, oneTimePassword: password });
+    // never logged, never stored, gone once this response is sent. None for
+    // a DPO or mayor account: the DPO issues that one on activation.
+    res.status(201).json({ account: created, oneTimePassword: oversight ? null : password, waitingForDpo: oversight });
   }),
 );
 
@@ -325,8 +361,18 @@ adminUsersRouter.post(
     }
 
     const passwordHash = await hashPassword(parsed.data.password);
+    // A DPO or mayor password the administrator now knows: the person must
+    // replace it at the next sign-in, any session they have open ends, a
+    // switched-off account comes back on with it, and the reset shows in
+    // every DPO's bell and the mayor's (services/accessNotifications.ts
+    // reads oversightResetByAdmin).
+    const oversight = OVERSIGHT_ROLES.includes(existing.role);
+    const switchOn = oversight && !existing.isActive;
 
-    await client.staffAccount.update({ where: { id: req.params.id }, data: { passwordHash } });
+    await client.staffAccount.update({
+      where: { id: req.params.id },
+      data: { passwordHash, ...(oversight ? { mustChangePassword: true, isActive: true } : {}) },
+    });
 
     await insertAuditLog(client, {
       tableName: 'staff_account',
@@ -334,8 +380,20 @@ adminUsersRouter.post(
       action: 'update',
       actorUserId: req.session.userId,
       actorRole: req.session.role,
-      changedFields: { passwordReset: true },
+      changedFields: {
+        passwordReset: true,
+        ...(oversight ? { oversightResetByAdmin: true, username: existing.username, role: existing.role } : {}),
+        ...(switchOn ? { isActive: true } : {}),
+      },
     });
+
+    if (oversight) {
+      try {
+        await killSessionsForUser(existing.id);
+      } catch (err) {
+        console.error('Failed to kill sessions after a password reset', existing.id, err);
+      }
+    }
 
     res.status(204).send();
   }),

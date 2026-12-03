@@ -74,9 +74,9 @@ export function HouseholdTree({ detail, orderedModuleIds }: { detail: HouseholdD
         right: '20%',
         symbolSize: 12,
         orient: 'LR',
-        label: { position: 'left', verticalAlign: 'middle', align: 'right', fontSize: 12, color: theme === 'dark' ? '#ECFDF5' : '#1B2230' },
+        label: { position: 'left', verticalAlign: 'middle', align: 'right', fontSize: 12, color: theme === 'dark' ? '#ECEEF1' : '#1B2230' },
         leaves: { label: { position: 'right', verticalAlign: 'middle', align: 'left' } },
-        lineStyle: { color: theme === 'dark' ? '#2B5A4E' : '#D9DCE1' },
+        lineStyle: { color: theme === 'dark' ? '#3A3F46' : '#D9DCE1' },
         expandAndCollapse: false,
         animation: false, // MOTION 1 (DESIGN.md)
       },

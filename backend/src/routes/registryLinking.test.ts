@@ -59,10 +59,11 @@ describe('linking saved records to the registry', () => {
     expect(log?.changedFields).toMatchObject({ event: 'registry_link', how: 'confirmed', personKey: juan.personKey });
   });
 
-  it('lets admin look but not link, and refuses other offices', async () => {
-    const admin = await loginAgent(app, 'admin.demo');
-    expect((await admin.get(base())).status).toBe(200);
-    expect((await admin.post(`${base()}/sure`)).status).toBe(403);
+  it('lets the DPO look but not link, keeps the administrator out, and refuses other offices', async () => {
+    const dpo = await loginAgent(app, 'dpo.demo');
+    expect((await dpo.get(base())).status).toBe(200);
+    expect((await dpo.post(`${base()}/sure`)).status).toBe(403);
+    expect((await (await loginAgent(app, 'admin.demo')).get(base())).status).toBe(403);
     const cswd = await loginAgent(app, 'cswd.demo');
     expect((await cswd.get(base())).status).toBe(403);
   });

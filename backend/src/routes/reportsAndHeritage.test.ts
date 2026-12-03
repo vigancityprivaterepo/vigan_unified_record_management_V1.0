@@ -51,6 +51,54 @@ describe('program summary report and heritage zone', () => {
     expect((await agri.get(url)).status).toBe(403);
   });
 
+  it('counts a list of businesses by its own fields, with a two-way table, and no person counts', async () => {
+    const agriOffice = await prisma.office.findUniqueOrThrow({ where: { slug: 'agriculture' } });
+    const listId = (await prisma.officeModule.create({
+      data: { officeId: agriOffice.id, name: 'Shops', slug: `shops_${Date.now()}`, collectPersonInfo: false, requiresCitizenLink: false },
+    })).id;
+    try {
+      await prisma.officeFormField.createMany({
+        data: [
+          { moduleId: listId, key: 'category', label: 'Category', fieldType: 'SELECT', options: ['Hotel', 'Cafe'], sortOrder: 0 },
+          { moduleId: listId, key: 'area', label: 'Area', fieldType: 'SELECT', options: ['North', 'South'], sortOrder: 1 },
+          { moduleId: listId, key: 'alcohol', label: 'Serves Alcohol', fieldType: 'BOOLEAN', options: [], sortOrder: 2 },
+          { moduleId: listId, key: 'rooms', label: 'Rooms', fieldType: 'NUMBER', options: [], sortOrder: 3 },
+          { moduleId: listId, key: 'name', label: 'Name', fieldType: 'TEXT', options: [], sortOrder: 4 },
+        ],
+      });
+      await prisma.officeRecord.createMany({
+        data: [
+          { moduleId: listId, data: { name: 'A', category: 'Hotel', area: 'North', alcohol: true, rooms: 10 } },
+          { moduleId: listId, data: { name: 'B', category: 'Hotel', area: 'South', alcohol: false, rooms: 5.5 } },
+          { moduleId: listId, data: { name: 'C', category: 'Cafe', area: 'North' } },
+          { moduleId: listId, data: { name: 'D' } },
+        ],
+      });
+      const agent = await loginAgent(app, 'agri.demo');
+      const url = `/offices/${agriOffice.id}/modules/${listId}/report?from=1900-01-01&to=${year + 1}-01-01&cross=category,area`;
+      const r = (await agent.get(url)).body;
+      expect(r.aboutPeople).toBe(false);
+      expect(r.total).toBe(4);
+      expect(r.byField.map((f: { label: string }) => f.label)).toEqual(['Category', 'Area', 'Serves Alcohol']);
+      expect(r.byField[0].rows).toEqual([{ name: 'Hotel', count: 2 }, { name: 'Cafe', count: 1 }, { name: 'Not recorded', count: 1 }]);
+      expect(r.byField[2].rows).toEqual([{ name: 'Yes', count: 1 }, { name: 'No', count: 1 }, { name: 'Not recorded', count: 2 }]);
+      expect(r.numbers).toEqual([{ key: 'rooms', label: 'Rooms', total: 15.5, filled: 2 }]);
+      expect(r.cross.cols).toEqual(['North', 'South', 'Not recorded']);
+      expect(r.cross.rows[0]).toEqual({ name: 'Hotel', counts: [1, 1, 0], total: 2 });
+      expect(r.cross.rows.at(-1)).toEqual({ name: 'Not recorded', counts: [0, 0, 1], total: 1 });
+
+      const csv = (await agent.get(`${url.replace('/report?', '/report.csv?')}&sections=field:category,cross`)).text;
+      expect(csv).toContain('Category,Hotel,2');
+      expect(csv).not.toContain('Area,North');
+      expect(csv).not.toContain('Registry citizens');
+      expect(csv).toContain('Hotel,1,1,0,2');
+    } finally {
+      await prisma.officeRecord.deleteMany({ where: { moduleId: listId } });
+      await prisma.officeFormField.deleteMany({ where: { moduleId: listId } });
+      await prisma.officeModule.delete({ where: { id: listId } });
+    }
+  });
+
   it('heritage zone counts businesses in the barangays the administrator marks', async () => {
     await prisma.officeRecord.createMany({
       data: [

@@ -105,7 +105,9 @@ function prepareRow(
     for (const k of ['lname', 'fname', 'mname', 'civilStatus', 'street'] as const) if (!blank(c[k])) core[k] = String(c[k]).trim();
     if (blank(c.lname)) errors.push('Last name is required');
     if (blank(c.fname)) errors.push('First name is required');
-    if (blank(c.bdate)) errors.push('Birthdate is required');
+    // Optional only where the program lets a record stand without a
+    // registry link; such a row is saved as "Not linked".
+    if (blank(c.bdate)) { if (module.requiresCitizenLink) errors.push('Birthdate is required'); }
     else {
       const d = normalizeDate(String(c.bdate));
       if (d) core.bdate = d;
@@ -123,7 +125,7 @@ function prepareRow(
     }
     // A module that may stand alone (Birth) still links when the person is
     // in Vigan; an import always tries to link.
-    if (!module.requiresCitizenLink) core.linkToCitizen = 'true';
+    if (!module.requiresCitizenLink && core.bdate) core.linkToCitizen = 'true';
   }
 
   const fields: Record<string, unknown> = {};
@@ -188,7 +190,8 @@ export async function runImport(
       continue;
     }
     if (opts.dryRun) {
-      if (!module.collectPersonInfo) { results.push({ row: i, name: prepared.name, outcome: 'record' }); continue; }
+      // Not about a person, or no birthdate to match on: saved as is ("Not linked").
+      if (!module.collectPersonInfo || !prepared.core.bdate) { results.push({ row: i, name: prepared.name, outcome: 'record' }); continue; }
       const p = await previewPerson(client, {
         lname: prepared.core.lname as string, fname: prepared.core.fname as string, bdate: prepared.core.bdate as Date,
       });

@@ -33,7 +33,8 @@ function hasActiveFilter(f: InsightsFilterState): boolean {
   return f.barangayCode !== null || f.bucketModuleIds !== null || f.monthFrom !== null || f.monthTo !== null;
 }
 
-export function AdminInsightsPage() {
+// embedded: shown as Overview's Details tab, without its own title.
+export function AdminInsightsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [filters, setFilters] = useState<InsightsFilterState>(EMPTY_FILTERS);
  
   const [selectedHeadKey, setSelectedHeadKey] = useState<string | null>(null);
@@ -77,10 +78,13 @@ export function AdminInsightsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div className="hero">
-        <div className="hero-text">
-          <h1 className="hero-title">Insights</h1>        </div>
-      </div>
+      {!embedded && (
+        <div className="hero">
+          <div className="hero-text">
+            <h1 className="hero-title">Insights</h1>
+          </div>
+        </div>
+      )}
 
       {hasActiveFilter(filters) && (
         <div className="insights-filter-bar" role="group" aria-label="Active filters">

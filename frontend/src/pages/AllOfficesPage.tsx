@@ -12,6 +12,7 @@ import { EYE_ICON, FOLDER_ICON, GEAR_ICON, TRASH_ICON } from '@/lib/actionIcons'
 import { officeAppearance, officeColor } from '@/lib/officeTheme';
 import { slugifyPreview } from '@/lib/slugify';
 import { api, ApiError, type Office, type OfficeFieldType, type OfficeFormField, type OfficeModule } from '@/lib/api';
+import { StaffAccountsPage } from '@/pages/StaffAccountsPage';
 
 const FIELD_TYPE_LABELS: Record<OfficeFieldType, string> = {
   TEXT: 'Text',
@@ -46,8 +47,9 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [managingId, setManagingId] = useState<string | null>(null);
-  // Which part of Manage office is open in its own popup.
-  const [section, setSection] = useState<'details' | 'programs' | 'appearance' | null>(null);
+  // The open office page's tab (owner, 2026-10-21: one page with tabs
+  // instead of a popup that opened more popups).
+  const [section, setSection] = useState<'details' | 'programs' | 'appearance' | 'staff'>('details');
   const [search, setSearch] = useState('');
 
   function load() {
@@ -101,6 +103,46 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
     } finally {
       setBusyId(null);
     }
+  }
+
+  if (managing) {
+    const { hue, icon } = officeAppearance(managing);
+    const programs = managing.modules ?? [];
+    const TABS: Array<[typeof section, string]> = [['details', 'Details'], ['programs', 'Programs & forms'], ['appearance', 'Color & icon'], ['staff', 'Staff']];
+    const close = () => { setManagingId(null); setSection('details'); load(); };
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <button type="button" className="ws-back" onClick={close}>
+          <Icon name="arrowL" size={16} /> All offices
+        </button>
+        {error && <div className="alert danger"><div className="body">{error}</div></div>}
+        <div className="ws-page-head">
+          <span className="ws-tile" style={{ background: officeColor(hue, 'acc') }}><Icon name={icon} size={24} strokeWidth={1.8} /></span>
+          <div className="grow">
+            <h1>{managing.name}</h1>
+            <p>{managing.isActive ? 'Active' : 'Deactivated'} · {programs.length} {programs.length === 1 ? 'program' : 'programs'} · {managing.activeStaffCount ?? 0} active staff</p>
+          </div>
+          {onNavigate && <button type="button" className="btn btn--ghost" onClick={() => onNavigate(`office:${managing.id}`)}>Open workspace</button>}
+          <button type="button" className="btn btn--ghost" disabled={busyId === managing.id} onClick={() => handleToggleActive(managing)}>
+            {managing.isActive ? 'Deactivate' : 'Reactivate'}
+          </button>
+          <button type="button" className="btn btn--ghost" style={{ color: 'var(--danger)' }} disabled={busyId === managing.id} onClick={() => handleDelete(managing)}>
+            Delete
+          </button>
+        </div>
+        <div className="ws-seg ws-office-tabs" role="tablist" aria-label="Office settings">
+          {TABS.map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'is-on' : ''} onClick={() => setSection(key)}>{label}</button>
+          ))}
+        </div>
+        <div className="ws-card ws-card--pad">
+          {section === 'details' && <OfficeDetailsEditor key={managing.id} office={managing} onSaved={load} />}
+          {section === 'programs' && <OfficeModulesSection office={managing} />}
+          {section === 'appearance' && <OfficeAppearanceEditor office={managing} offices={offices ?? []} onSaved={() => load()} />}
+          {section === 'staff' && <StaffAccountsPage key={managing.id} initialQuery={managing.id} />}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -172,7 +214,7 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
                     {onNavigate && (
                       <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={() => onNavigate('settings:staff', o.id)}>Staff</button>
                     )}
-                    <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={() => setManagingId(o.id)}>
+                    <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={() => { setSection('details'); setManagingId(o.id); }}>
                       <Icon name="sliders" size={15} />
                       Manage
                     </button>
@@ -195,64 +237,6 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
         </Modal>
       )}
 
-      {managing && (() => {
-        const { hue, icon } = officeAppearance(managing);
-        const programs = managing.modules ?? [];
-        return (
-          <Modal title="Manage office" eyebrow={shortName(managing.name)} onClose={() => { setManagingId(null); setSection(null); }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="mo-head">
-                <span className="ws-tile" style={{ background: officeColor(hue, 'acc') }}><Icon name={icon} size={22} strokeWidth={1.8} /></span>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: 17 }}>{managing.name}</div>
-                  <div style={{ fontSize: 13, color: 'var(--t-muted)' }}>{managing.isActive ? 'Active' : 'Deactivated'} · {programs.length} {programs.length === 1 ? 'program' : 'programs'}</div>
-                </div>
-              </div>
-              <div className="mo-menu">
-                <button type="button" className="mo-item" onClick={() => setSection('details')}>
-                  <Icon name="building" size={18} />
-                  <span><strong>Office details</strong><span>{[managing.shortName, managing.description].filter(Boolean).join(' · ') || 'Name, short name and description'}</span></span>
-                  <Icon name="chevR" size={16} />
-                </button>
-                <button type="button" className="mo-item" onClick={() => setSection('programs')}>
-                  <Icon name="list" size={18} />
-                  <span><strong>Programs &amp; forms</strong><span>{programs.map((m) => m.name).join(', ') || 'No programs yet'}</span></span>
-                  <Icon name="chevR" size={16} />
-                </button>
-                <button type="button" className="mo-item" onClick={() => setSection('appearance')}>
-                  <span className="mo-swatch" style={{ background: officeColor(hue, 'acc') }}><Icon name={icon} size={12} strokeWidth={2.2} /></span>
-                  <span><strong>Color &amp; icon</strong><span>How this office looks in the sidebar and lists</span></span>
-                  <Icon name="chevR" size={16} />
-                </button>
-              </div>
-              <div className="mo-status">
-                <span style={{ flex: 1, fontSize: 13, color: 'var(--t-muted)' }}>{managing.isActive ? 'Staff of this office can sign in.' : 'This office is switched off.'}</span>
-                <button type="button" className="btn btn--ghost ws-topbar-btn" disabled={busyId === managing.id} onClick={() => handleToggleActive(managing)}>
-                  {managing.isActive ? 'Deactivate' : 'Reactivate'}
-                </button>
-                <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ color: 'var(--danger)' }} disabled={busyId === managing.id} onClick={() => handleDelete(managing)}>
-                  Delete
-                </button>
-              </div>
-            </div>
-            {section === 'details' && (
-              <Modal title="Office details" eyebrow={shortName(managing.name)} onClose={() => setSection(null)}>
-                <OfficeDetailsEditor key={managing.id} office={managing} onSaved={load} />
-              </Modal>
-            )}
-            {section === 'programs' && (
-              <Modal title="Programs & forms" eyebrow={shortName(managing.name)} wide onClose={() => { setSection(null); load(); }}>
-                <OfficeModulesSection office={managing} />
-              </Modal>
-            )}
-            {section === 'appearance' && (
-              <Modal title="Color & icon" eyebrow={shortName(managing.name)} onClose={() => setSection(null)}>
-                <OfficeAppearanceEditor office={managing} offices={offices ?? []} onSaved={() => load()} />
-              </Modal>
-            )}
-          </Modal>
-        );
-      })()}
     </div>
   );
 }
@@ -262,10 +246,12 @@ function OfficeDetailsEditor({ office, onSaved }: { office: Office; onSaved: () 
   const [name, setName] = useState(office.name);
   const [description, setDescription] = useState(office.description ?? '');
   const [short, setShort] = useState(office.shortName ?? '');
+  const [main, setMain] = useState(office.homeMainModuleId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = name.trim() !== office.name || description.trim() !== (office.description ?? '') || short.trim() !== (office.shortName ?? '');
+  const dirty = name.trim() !== office.name || description.trim() !== (office.description ?? '') || short.trim() !== (office.shortName ?? '')
+    || main !== (office.homeMainModuleId ?? '');
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -273,7 +259,7 @@ function OfficeDetailsEditor({ office, onSaved }: { office: Office; onSaved: () 
     setSaved(false);
     setSaving(true);
     try {
-      await api.updateOffice(office.id, { name: name.trim(), description: description.trim() || null, shortName: short.trim() || null });
+      await api.updateOffice(office.id, { name: name.trim(), description: description.trim() || null, shortName: short.trim() || null, homeMainModuleId: main || null });
       setSaved(true);
       onSaved();
     } catch (err) {
@@ -304,6 +290,14 @@ function OfficeDetailsEditor({ office, onSaved }: { office: Office; onSaved: () 
       <div className="field">
         <label className="field-label" htmlFor={`office-slug-${office.id}`}>Identifier</label>
         <input id={`office-slug-${office.id}`} className="input mono" value={office.slug} disabled title="The identifier is permanent and can't be changed" />
+      </div>
+      <div className="field">
+        <label className="field-label" htmlFor={`office-main-${office.id}`}>Main action on Home</label>
+        <select id={`office-main-${office.id}`} className="select" value={main} onChange={(e) => { setMain(e.target.value); setSaved(false); }}>
+          <option value="">{(office.modules?.length ?? 0) > 1 ? 'Ask which program' : 'The office\u2019s program'}</option>
+          {office.modules?.map((m) => <option key={m.id} value={m.id}>New {m.name} record</option>)}
+        </select>
+        <span className="field-hint">The one main button on the office’s Home page.</span>
       </div>
       <div className="field span-2">
         <label className="field-label" htmlFor={`office-desc-${office.id}`}>Description</label>

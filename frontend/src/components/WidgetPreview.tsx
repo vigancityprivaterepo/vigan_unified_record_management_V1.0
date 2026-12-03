@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, type DashboardWidget, type WidgetSeriesRow } from '@/lib/api';
 import { capSlices, mutedColor, seriesColor, MAX_DONUT_SLICES } from '@/lib/chartTheme';
 import { officeColor } from '@/lib/officeTheme';
+import { widgetSeries } from '@/lib/widgetSeries';
 
 const MAX_BARS = 6;
 
@@ -39,7 +40,9 @@ export function WidgetPreview({ widget, hue, loadData }: { widget: DashboardWidg
   if (!rows) return <div ref={holder} className="ws-viz-preview ws-viz-empty">{near && <span className="spinner sm" />}</div>;
   if (rows.length === 0) return <div className="ws-viz-preview ws-viz-empty">No records yet</div>;
 
-  const points = rows.map((r) => ({ label: r.label ?? '(blank)', value: r.counts.reduce((a, c) => a + c, 0) }));
+  // The thumbnail draws the first measure, added across the chart's programs.
+  const first = widgetSeries(widget).filter((x) => x.measureIndex === 0);
+  const points = rows.map((r) => ({ label: r.label ?? '(blank)', value: first.reduce((a, x) => a + (r.counts[x.index] ?? 0), 0) }));
 
   if (widget.chartType === 'number') {
     return (

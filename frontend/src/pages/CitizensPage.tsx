@@ -7,6 +7,7 @@ import { Pagination } from '@/components/Pagination';
 import type { AdminTab } from '@/components/shell/AdminSidebar';
 import { shortName } from '@/components/shell/OfficeSidebar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useAccess } from '@/lib/viewOnly';
 import { api, ApiError, type Citizen360, type CitizenListItem, type Paginated } from '@/lib/api';
 import { initials, moduleIcon, officeColor } from '@/lib/officeTheme';
 
@@ -125,7 +126,7 @@ export function CitizensPage({ initialQuery = '', onNavigate }: { initialQuery?:
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: 'block', fontWeight: 600 }}>
                       {fullName(c)}
-                      {c.isArchived && <span style={{ marginLeft: 6, fontSize: 12, color: 'var(--t-light)' }}>(merged)</span>}
+                      {c.isArchived && <span style={{ marginLeft: 6, fontSize: 12, color: 'var(--t-muted)' }}>(merged)</span>}
                     </span>
                     <span style={{ display: 'block', fontSize: 13, color: 'var(--t-muted)' }}>
                       {[age !== null ? `${age} yrs` : null, c.barangay?.name].filter(Boolean).join(' · ')}
@@ -288,6 +289,8 @@ function GovernmentIdsSection({
   philhealth: string | null;
   onUpdated: () => void;
 }) {
+  // Registry corrections are the DPO's (the mayor reads only).
+  const canEdit = useAccess().privacy;
   const [revealed, setRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ sss: sss ?? '', gsis: gsis ?? '', philhealth: philhealth ?? '' });
@@ -328,9 +331,11 @@ function GovernmentIdsSection({
             {revealed ? 'Hide' : 'Reveal'}
           </button>
         )}
-        <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => setEditing((v) => !v)}>
-          {editing ? 'Cancel' : 'Edit'}
-        </button>
+        {canEdit && (
+          <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => setEditing((v) => !v)}>
+            {editing ? 'Cancel' : 'Edit'}
+          </button>
+        )}
       </div>
 
       {!editing &&

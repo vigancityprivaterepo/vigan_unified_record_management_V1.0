@@ -6,7 +6,7 @@ import { insertAuditLog } from '../lib/auditLog';
 import { sendError } from '../lib/errors';
 import { getPrismaForRole } from '../lib/prismaByRole';
 import { requireRole } from '../middleware/auth';
-import { computeWidgetData } from '../services/dashboardWidgets';
+import { computeWidgetData, measuresOf } from '../services/dashboardWidgets';
 import { exploreHistory, exploreProfile, exploreRecords, exploreRecordsCsv, labelOf } from './widgetExploreHandlers';
 
 // Admin-authored custom dashboard visualizations -- see the DashboardWidget
@@ -37,18 +37,38 @@ export const WIDGET_SELECT = {
   filterMonth: true,
   filterFieldKey: true,
   filterFieldValue: true,
+  filterAlsoInModuleId: true,
+  filterAlsoInModule: { select: { name: true } },
   sources: {
-    select: { moduleId: true, module: { select: { name: true, office: { select: { name: true } } } } },
+    select: {
+      moduleId: true,
+      // Number fields, to name a "Total of ..." measure.
+      module: { select: { name: true, office: { select: { name: true } }, formFields: { where: { fieldType: 'NUMBER' }, select: { key: true, label: true } } } },
+    },
   },
 } as const;
 
+const MEASURE_LABEL: Record<string, string> = { count: 'Number of records', people: 'Number of people' };
+
 export function serializeWidget(
-  widget: { filterBarangayCode: string | null; sources: Array<{ moduleId: string; module: { name: string; office: { name: string } } }> } & Record<string, unknown>,
+  widget: {
+    filterBarangayCode: string | null;
+    measure: string;
+    filterAlsoInModule?: { name: string } | null;
+    sources: Array<{ moduleId: string; module: { name: string; office: { name: string }; formFields: Array<{ key: string; label: string }> } }>;
+  } & Record<string, unknown>,
   barangayNameByCode: Map<string, string> = new Map(),
 ) {
-  const { sources, ...rest } = widget;
+  const { sources, filterAlsoInModule, ...rest } = widget;
+  const numberLabel = new Map(sources.flatMap((s) => s.module.formFields.map((f) => [f.key, f.label] as const)));
   return {
     ...rest,
+    // The chart's measures in order, each with the name its series shows.
+    measures: measuresOf(widget.measure).map((id) => ({
+      id,
+      label: MEASURE_LABEL[id] ?? `Total of ${numberLabel.get(id.slice('sum:'.length)) ?? id.slice('sum:'.length).replace(/_/g, ' ')}`,
+    })),
+    filterAlsoInModuleName: filterAlsoInModule?.name ?? null,
     filterBarangayName: widget.filterBarangayCode ? (barangayNameByCode.get(widget.filterBarangayCode) ?? null) : null,
     sourceModules: sources.map((s) => ({ id: s.moduleId, name: s.module.name, officeName: s.module.office.name })),
   };
@@ -61,7 +81,7 @@ export async function sampleModuleIds(client: PrismaClient): Promise<Set<string>
 }
 
 // Computes one widget's chart rows; shared by the admin and office routes.
-export async function widgetData(client: PrismaClient, widgetId: string) {
+export async function widgetData(client: PrismaClient, widgetId: string, scope?: Parameters<typeof computeWidgetData>[2]) {
   const widget = await client.dashboardWidget.findUnique({
     where: { id: widgetId },
     select: {
@@ -72,6 +92,7 @@ export async function widgetData(client: PrismaClient, widgetId: string) {
       filterMonth: true,
       filterFieldKey: true,
       filterFieldValue: true,
+      filterAlsoInModuleId: true,
       sources: { select: { moduleId: true } },
     },
   });
@@ -86,8 +107,9 @@ export async function widgetData(client: PrismaClient, widgetId: string) {
       month: widget.filterMonth ?? undefined,
       fieldKey: widget.filterFieldKey ?? undefined,
       fieldValue: widget.filterFieldValue ?? undefined,
+      alsoInModuleId: widget.filterAlsoInModuleId ?? undefined,
     },
-  });
+  }, scope);
 }
 
 adminDashboardWidgetsRouter.get('/', async (_req, res) => {
@@ -127,8 +149,9 @@ export const widgetPayloadSchema = z.object({
   groupBy: z.array(groupByDimension).max(MAX_GROUP_BY_DIMENSIONS).optional(),
   // donut: same grouped rows as bar/line, drawn as shares of the total.
   chartType: z.enum(['bar', 'line', 'donut', 'number']),
-  // 'count' (default) or 'sum:<fieldKey>' of a NUMBER field on a selected module.
-  measure: z.union([z.literal('count'), z.literal('people'), z.string().regex(/^sum:.+$/)]).optional(),
+  // 1-3 measures, comma-separated: 'count' (default), 'people', or
+  // 'sum:<fieldKey>' of a NUMBER field on a selected module.
+  measure: z.string().regex(/^(count|people|sum:[^,]+)(,(count|people|sum:[^,]+)){0,2}$/, 'Pick one to three measures').optional(),
   // Narrows the query without being a chart axis -- distinct from groupBy.
   // filterBarangayCode is validated against the Barangay table below (same
   // DB-lookup reasoning as the field:<key> groupBy check).
@@ -141,6 +164,8 @@ export const widgetPayloadSchema = z.object({
   // Both or neither: "only records where this form field has this value".
   filterFieldKey: z.string().trim().min(1).max(120).optional(),
   filterFieldValue: z.string().trim().min(1).max(200).optional(),
+  // "Only people also in this program".
+  filterAlsoInModuleId: z.string().uuid().optional(),
 });
 
 // Shared by create (POST) and edit (PATCH) -- same recipe, same validation
@@ -200,8 +225,30 @@ export async function validateWidgetPayload(
     }
   }
 
-  if (data.measure && data.measure.startsWith('sum:')) {
-    const key = data.measure.slice('sum:'.length);
+  if (data.filterAlsoInModuleId) {
+    if (sourceModuleIds.includes(data.filterAlsoInModuleId)) {
+      sendError(res, 400, 'VALIDATION_ERROR', 'Pick a different program', { filterAlsoInModuleId: ['Pick a program other than the ones charted'] });
+      return null;
+    }
+    if (!(await client.officeModule.findUnique({ where: { id: data.filterAlsoInModuleId }, select: { id: true } }))) {
+      sendError(res, 400, 'VALIDATION_ERROR', 'No such program', { filterAlsoInModuleId: ['No such program'] });
+      return null;
+    }
+  }
+
+  const measures = data.measure ? data.measure.split(',') : ['count'];
+  if (new Set(measures).size !== measures.length) {
+    sendError(res, 400, 'VALIDATION_ERROR', 'Each measure once', { measure: ['The same measure is picked twice'] });
+    return null;
+  }
+  // A donut is shares of one whole; two measures would add records to pesos.
+  if (measures.length > 1 && data.chartType === 'donut') {
+    sendError(res, 400, 'VALIDATION_ERROR', 'A donut chart shows one measure', { measure: ['Pick one measure for a donut chart, or use a bar or line chart'] });
+    return null;
+  }
+  for (const m of measures) {
+    if (!m.startsWith('sum:')) continue;
+    const key = m.slice('sum:'.length);
     const field = await client.officeFormField.findFirst({ where: { moduleId: { in: sourceModuleIds }, key, fieldType: 'NUMBER' } });
     if (!field) {
       sendError(res, 400, 'VALIDATION_ERROR', 'Sum needs a number field on a selected program', {
@@ -253,6 +300,7 @@ adminDashboardWidgetsRouter.post('/', async (req, res) => {
       filterMonth: parsed.data.filterMonth,
       filterFieldKey: parsed.data.filterFieldKey,
       filterFieldValue: parsed.data.filterFieldValue,
+      filterAlsoInModuleId: parsed.data.filterAlsoInModuleId,
       sources: { create: sourceModuleIds.map((moduleId) => ({ moduleId })) },
     },
     select: WIDGET_SELECT,
@@ -275,6 +323,7 @@ adminDashboardWidgetsRouter.post('/', async (req, res) => {
       filterMonth: parsed.data.filterMonth,
       filterFieldKey: parsed.data.filterFieldKey,
       filterFieldValue: parsed.data.filterFieldValue,
+      filterAlsoInModuleId: parsed.data.filterAlsoInModuleId,
     },
   });
 
@@ -318,6 +367,7 @@ adminDashboardWidgetsRouter.patch('/:id', async (req, res) => {
         filterMonth: parsed.data.filterMonth ?? null,
         filterFieldKey: parsed.data.filterFieldKey ?? null,
         filterFieldValue: parsed.data.filterFieldValue ?? null,
+        filterAlsoInModuleId: parsed.data.filterAlsoInModuleId ?? null,
         sources: { create: sourceModuleIds.map((moduleId) => ({ moduleId })) },
       },
       select: WIDGET_SELECT,
@@ -341,6 +391,7 @@ adminDashboardWidgetsRouter.patch('/:id', async (req, res) => {
       filterMonth: parsed.data.filterMonth,
       filterFieldKey: parsed.data.filterFieldKey,
       filterFieldValue: parsed.data.filterFieldValue,
+      filterAlsoInModuleId: parsed.data.filterAlsoInModuleId,
     },
   });
 
@@ -417,6 +468,7 @@ adminDashboardWidgetsRouter.get('/:id/data', async (req, res) => {
       filterMonth: true,
       filterFieldKey: true,
       filterFieldValue: true,
+      filterAlsoInModuleId: true,
       sources: { select: { moduleId: true } },
     },
   });
@@ -436,6 +488,7 @@ adminDashboardWidgetsRouter.get('/:id/data', async (req, res) => {
         month: widget.filterMonth ?? undefined,
         fieldKey: widget.filterFieldKey ?? undefined,
         fieldValue: widget.filterFieldValue ?? undefined,
+        alsoInModuleId: widget.filterAlsoInModuleId ?? undefined,
       },
     });
     res.json(data);

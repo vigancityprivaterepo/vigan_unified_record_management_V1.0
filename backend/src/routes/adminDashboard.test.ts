@@ -42,7 +42,7 @@ describe('/admin/citizens (search + 360 view)', () => {
       data: { personLname: 'Cruz', personFname: 'Marlon', personBdate: new Date('1980-01-01') },
     });
 
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent.get('/admin/citizens').query({ q: 'espiritu' });
 
     expect(res.status).toBe(200);
@@ -86,7 +86,7 @@ describe('/admin/citizens (search + 360 view)', () => {
       },
     });
 
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent.get(`/admin/citizens/${citizen.personKey}`);
 
     expect(res.status).toBe(200);
@@ -106,7 +106,7 @@ describe('/admin/citizens (search + 360 view)', () => {
   });
 
   it('404s for an unknown person_key', async () => {
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent.get('/admin/citizens/00000000-0000-0000-0000-000000000000');
     expect(res.status).toBe(404);
   });
@@ -145,7 +145,7 @@ describe('/admin/households', () => {
       },
     });
 
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
 
     const listRes = await agent.get('/admin/households');
     expect(listRes.status).toBe(200);
@@ -170,7 +170,7 @@ describe('/admin/households', () => {
     await prisma.citizen.create({
       data: { personLname: 'Dela Cruz', personFname: 'Elena', personBdate: new Date('1980-01-01'), personParentKey: head.personKey, personRelationToHead: 'Daughter' },
     });
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const found = async (q: string) => (await agent.get('/admin/households').query({ q })).body.items.map((h: { personKey: string }) => h.personKey);
 
     for (const q of ['DOMINGO, RAMON', 'ramon domingo', 'Domingo', 'Dela Cruz, Elena', 'elena dela cruz']) {
@@ -183,7 +183,7 @@ describe('/admin/households', () => {
     const notAHead = await prisma.citizen.create({
       data: { personLname: 'X', personFname: 'Y', personBdate: new Date('2000-01-01') },
     });
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent.get(`/admin/households/${notAHead.personKey}`);
     expect(res.status).toBe(404);
   });
@@ -203,7 +203,7 @@ describe('PATCH /admin/citizens/:personKey/government-ids (encryption at rest)',
       data: { personLname: 'Reyes', personFname: 'Delfin', personBdate: new Date('1960-01-01') },
     });
 
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const patchRes = await agent
       .patch(`/admin/citizens/${citizen.personKey}/government-ids`)
       .send({ sss: '34-1234567-8', gsis: 'GSIS-9876', philhealth: 'PH-5555-1111' });
@@ -257,7 +257,7 @@ describe('PATCH /admin/citizens/:personKey/government-ids (encryption at rest)',
   });
 
   it('404s for an unknown person_key', async () => {
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent
       .patch('/admin/citizens/00000000-0000-0000-0000-000000000000/government-ids')
       .send({ sss: '123' });

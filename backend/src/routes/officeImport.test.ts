@@ -85,6 +85,40 @@ describe('bulk import (/offices/:officeId/modules/:moduleId/import)', () => {
     expect(log?.changedFields).toMatchObject({ event: 'bulk_import', fileName: 'farmers.csv', created: 1, linked: 1, invalid: 1 });
   });
 
+  it('lets the administrator import a file an office hands over, without opening the saved records', async () => {
+    const admin = await loginAgent(app, 'admin.demo');
+    const res = await admin.post(url()).send({ dryRun: false, fileName: 'from-the-office.csv', rows: [good('Ana')] });
+    expect(res.status).toBe(200);
+    expect(res.body.results[0].outcome).toBe('created');
+    expect((await admin.get(`/offices/${officeId}/modules/${moduleId}/records`)).status).toBe(403);
+    const log = await prisma.auditLog.findFirst({ where: { tableName: 'office_module', recordId: moduleId } });
+    expect(log).toMatchObject({ actorRole: 'admin' });
+    const mayor = await loginAgent(app, 'mayor.demo');
+    expect((await mayor.post(url()).send({ dryRun: true, rows: [good('Ana')] })).status).toBe(403);
+  });
+
+  it('saves rows without a birthdate as Not linked, only where the program allows a record without a registry link', async () => {
+    const agri = await loginAgent(app, 'agri.demo');
+    const noBdate = { core: { lname: 'Walang', fname: 'Kaarawan', barangay: brgy.name }, fields: { crop: 'rice' } };
+    const strict = await agri.post(url()).send({ dryRun: true, rows: [noBdate] });
+    expect(strict.body.results[0]).toMatchObject({ outcome: 'invalid', errors: ['Birthdate is required'] });
+
+    const loose = await prisma.officeModule.create({ data: { officeId, name: 'Import Test Loose', slug: `import_loose_${Date.now()}`, requiresCitizenLink: false } });
+    try {
+      const looseUrl = `/offices/${officeId}/modules/${loose.id}/import`;
+      expect((await agri.post(looseUrl).send({ dryRun: true, rows: [noBdate] })).body.results[0].outcome).toBe('record');
+      const saved = await agri.post(looseUrl).send({ dryRun: false, rows: [noBdate] });
+      expect(saved.body.results[0].outcome).toBe('record');
+      const record = await prisma.officeRecord.findFirstOrThrow({ where: { moduleId: loose.id } });
+      expect(record.personKey).toBeNull();
+      expect(record.unresolvedPerson).toMatchObject({ lname: 'WALANG', fname: 'KAARAWAN', bdate: null, brgyCode: brgy.code });
+      expect(await prisma.citizen.count({ where: { personLname: 'WALANG' } })).toBe(0);
+    } finally {
+      await prisma.officeRecord.deleteMany({ where: { moduleId: loose.id } });
+      await prisma.officeModule.delete({ where: { id: loose.id } });
+    }
+  });
+
   it("refuses another office's program and oversized requests", async () => {
     const cswd = await loginAgent(app, 'cswd.demo');
     expect((await cswd.post(url()).send({ dryRun: true, rows: [good('Ana')] })).status).toBe(403);

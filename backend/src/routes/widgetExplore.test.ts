@@ -24,7 +24,8 @@ async function setup(app: ReturnType<typeof createApp>) {
   const admin = await loginAgent(app, 'admin.demo');
   const chart = await admin.post('/admin/dashboard/widgets').send({ title: 'PWD by type', sourceModuleIds: [pwd.id], chartType: 'bar', groupBy: ['field:type_of_disability'] });
   expect(chart.status).toBe(201);
-  return { cswd, agri, pwd, admin, base: `/admin/dashboard/widgets/${chart.body.id as string}`, chartId: chart.body.id as string };
+  const dpo = await loginAgent(app, 'dpo.demo');
+  return { cswd, agri, pwd, admin, dpo, base: `/admin/dashboard/widgets/${chart.body.id as string}`, chartId: chart.body.id as string };
 }
 
 describe('what is behind a chart (/explore)', () => {
@@ -35,12 +36,12 @@ describe('what is behind a chart (/explore)', () => {
   });
 
   it('a bar opens exactly the records it counts', async () => {
-    const { admin, base, pwd } = await setup(app);
+    const { admin, dpo, base, pwd } = await setup(app);
     const chart = await admin.get(`${base}/data`);
     const visual = chart.body.find((r: { label: string }) => r.label === 'Visual');
     expect(visual.counts).toEqual([2]);
 
-    const one = await admin.get(`${base}/explore/records`).query({ label: 'Visual' });
+    const one = await dpo.get(`${base}/explore/records`).query({ label: 'Visual' });
     expect(one.status).toBe(200);
     expect(one.body.total).toBe(2);
     expect(one.body.items.map((r: { person: string }) => r.person).sort()).toEqual(['Abad, Test', 'Bello, Test']);
@@ -48,9 +49,9 @@ describe('what is behind a chart (/explore)', () => {
     expect(one.body.items[0].values).not.toHaveProperty('_sample');
     expect(one.body.columns.map((c: { key: string }) => c.key)).toContain('type_of_disability');
 
-    expect((await admin.get(`${base}/explore/records`)).body.total).toBe(3);
-    expect((await admin.get(`${base}/explore/records`).query({ moduleId: '00000000-0000-0000-0000-000000000001' })).status).toBe(400);
-    expect((await admin.get(`${base}/explore/records`).query({ moduleId: pwd.id, label: 'Nobody' })).body.total).toBe(0);
+    expect((await dpo.get(`${base}/explore/records`)).body.total).toBe(3);
+    expect((await dpo.get(`${base}/explore/records`).query({ moduleId: '00000000-0000-0000-0000-000000000001' })).status).toBe(400);
+    expect((await dpo.get(`${base}/explore/records`).query({ moduleId: pwd.id, label: 'Nobody' })).body.total).toBe(0);
   });
 
   it('history and the data profile describe the same records', async () => {
@@ -68,14 +69,14 @@ describe('what is behind a chart (/explore)', () => {
   });
 
   it('exports the records and logs who opened them', async () => {
-    const { admin, base, chartId } = await setup(app);
-    const csv = await admin.get(`${base}/explore/records.csv`).query({ label: 'Hearing' });
+    const { dpo, base, chartId } = await setup(app);
+    const csv = await dpo.get(`${base}/explore/records.csv`).query({ label: 'Hearing' });
     expect(csv.status).toBe(200);
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.text).toContain('Date added');
     expect(csv.text).toContain('Cruz, Test');
     expect(csv.text).not.toContain('Abad, Test');
-    await admin.get(`${base}/explore/records`);
+    await dpo.get(`${base}/explore/records`);
 
     const logged = await prisma.auditLog.findMany({ where: { tableName: 'office_record', action: 'read' } });
     const fromChart = logged.map((l) => l.changedFields as Record<string, unknown>).filter((f) => f?.source === 'chart' && f.widgetId === chartId);

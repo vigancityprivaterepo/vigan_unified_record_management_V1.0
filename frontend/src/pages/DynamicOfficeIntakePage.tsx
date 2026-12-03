@@ -19,7 +19,11 @@ import {
   type OfficeModule,
   type PersonCore,
 } from '@/lib/api';
+import { fieldErrorsOf, type FieldErrors } from '@/lib/fieldErrors';
 import { initials, moduleIcon } from '@/lib/officeTheme';
+
+const withoutKeys = (e: FieldErrors, keys: string[]) =>
+  keys.some((k) => k in e) ? Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) : e;
 
 const EMPTY_CORE: PersonCore = { lname: '', fname: '', mname: '', bdate: '', sex: '', civilStatus: '', street: '', brgyCode: '' };
 
@@ -54,6 +58,13 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<IntakeResult | null>(null);
+  // Answers the server rejected: the form goes back to their step, shows
+  // each message under its field and puts the cursor in the first one.
+  const [personErrors, setPersonErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  useEffect(() => {
+    document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [personErrors, fieldErrors, step]);
 
   useEffect(() => {
     setFields(null);
@@ -96,11 +107,13 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
     setStep(0); setLookup(''); setMatches(null); setPicked(null); setIsNewPerson(false);
     setCore(EMPTY_CORE); setLinkToCitizen(true); setShowHouseholdLink(false); setHouseholdParent(null); setHouseholdRelation('');
     setFileValues({}); if (fields) setValues(defaultFieldValues(fields));
-    setResult(null); setError(null);
+    setResult(null); setError(null); setPersonErrors({}); setFieldErrors({});
   }
 
   async function handleSubmit() {
     setError(null);
+    setPersonErrors({});
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const res = await api.submitOfficeRecord(
@@ -123,6 +136,13 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
       );
       setResult(res);
     } catch (err) {
+      const bad = fieldErrorsOf(err);
+      if (bad) {
+        if (bad.part === 'person') setPersonErrors(bad.errors);
+        else setFieldErrors(bad.errors);
+        setStep(bad.part === 'person' ? 0 : collectsPerson ? 1 : 0);
+        return;
+      }
       setError(err instanceof ApiError ? err.message : 'Registration failed');
     } finally {
       setSubmitting(false);
@@ -203,7 +223,8 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
                     <h2 style={{ margin: 0, fontSize: 19 }}>{picked ? 'Confirm their details' : 'New person'}</h2>
                     <PersonCoreFields
                       value={core}
-                      onChange={(patch) => setCore((c) => ({ ...c, ...patch }))}
+                      onChange={(patch) => { setCore((c) => ({ ...c, ...patch })); setPersonErrors((e) => withoutKeys(e, Object.keys(patch))); }}
+                      errors={personErrors}
                       show={{ sex: officeModule.collectSex, civilStatus: officeModule.collectCivilStatus, street: officeModule.collectStreet, barangay: officeModule.collectBarangay }}
                     />
                     {!officeModule.requiresCitizenLink && (
@@ -259,7 +280,8 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
                 <DynamicExtraFields
                   fields={fields}
                   values={values}
-                  onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
+                  onChange={(key, value) => { setValues((v) => ({ ...v, [key]: value })); setFieldErrors((e) => withoutKeys(e, [key])); }}
+                  errors={fieldErrors}
                   fileValues={fileValues}
                   onFileChange={(key, file) => setFileValues((v) => ({ ...v, [key]: file }))}
                 />

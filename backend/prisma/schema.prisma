@@ -146,6 +146,10 @@ model Office {
   shortName   String?  @map("short_name")
   accentHue   Int      @default(255) @map("accent_hue")
   icon        String   @default("building")
+  // The program the Home page's one main button registers into ("Register
+  // a senior citizen"). Null: with one program, that one; with several, the
+  // button asks which. Set by the administrator (Offices, Manage, details).
+  homeMainModuleId String? @map("home_main_module_id") @db.Uuid
 
   modules       OfficeModule[]
   staffAccounts StaffAccount[]
@@ -220,6 +224,7 @@ model OfficeModule {
   formFields       OfficeFormField[]
   records          OfficeRecord[]
   dashboardWidgetSources DashboardWidgetSource[]
+  alsoInWidgets    DashboardWidget[] @relation("WidgetAlsoIn")
   gapRules         ProgramGapRule[]
 
   @@unique([officeId, slug])
@@ -319,6 +324,9 @@ model DashboardWidget {
   // "Only records where data[filterFieldKey] = filterFieldValue".
   filterFieldKey     String? @map("filter_field_key")
   filterFieldValue   String? @map("filter_field_value")
+  // "Only people also in this program" (seniors who received AICS).
+  filterAlsoInModuleId String?       @db.Uuid @map("filter_also_in_module_id")
+  filterAlsoInModule   OfficeModule? @relation("WidgetAlsoIn", fields: [filterAlsoInModuleId], references: [id], onDelete: SetNull)
 
   sources DashboardWidgetSource[]
 
@@ -353,10 +361,18 @@ model DashboardWidgetSource {
 enum StaffRole {
   admin
   office_staff
-  // City officials (mayor, councilors): view only, counts and charts, no
+  // City officials (councilors): view only, counts and charts, no
   // lists of people. Unlike the two above it is not a Postgres login role;
   // middleware/auth.ts lists the routes it may read.
   viewer
+  // Data Protection Officer (RA 10173): reads everything, answers data
+  // requests, decides data sharing between offices, may export. Changes
+  // no citizen record. Reads through the admin connection; the policy is
+  // in middleware/auth.ts.
+  dpo
+  // The city mayor: reads everything, names included, but changes,
+  // exports and prints nothing. Consulted by the DPO on data requests.
+  mayor
 }
 
 // connect-pg-simple's session-store table (raw-SQL, Phase 3 migration) --
@@ -386,6 +402,11 @@ model StaffAccount {
   // account signs in as; it sees every module under that office.
   officeId     String?   @db.Uuid @map("office_id")
   isActive     Boolean   @default(true) @map("is_active")
+  // When this account last opened its notifications (DPO; null = never).
+  notificationsSeenAt DateTime? @db.Timestamptz() @map("notifications_seen_at")
+  // Someone else knows this password (an administrator reset or a DPO
+  // activation): a new one must be chosen at the next sign-in.
+  mustChangePassword Boolean @default(false) @map("must_change_password")
   createdAt    DateTime  @default(now()) @db.Timestamptz() @map("created_at")
   updatedAt    DateTime  @updatedAt @db.Timestamptz() @map("updated_at")
 
@@ -468,6 +489,7 @@ model AuditLog {
 
   @@index([tableName, recordId])
   @@index([actorUserId])
+  @@index([timestamp(sort: Desc)], map: "audit_log_timestamp_idx")
   @@map("audit_log")
 }
 
@@ -565,3 +587,29 @@ model DataRequest {
   @@map("data_request")
 }
 
+// --- Data sharing between offices (RA 10173) ----------------------------------
+// An office asks the DPO for another office's program data, with a purpose.
+// The DPO approves (possibly narrower: one barangay, fewer days), refuses
+// with a reason, or revokes. mode 'export': the DPO downloads a file to hand
+// over. mode 'access': the requesting office can read the records in the
+// system until expires_at. Never deleted: the record of what was shared.
+model DataShare {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestingOfficeId String    @map("requesting_office_id") @db.Uuid
+  moduleId           String    @map("module_id") @db.Uuid
+  barangayCode       String?   @map("barangay_code") @db.VarChar(10)
+  purpose            String
+  mode               String // 'export' | 'access'
+  days               Int       @default(30)
+  status             String    @default("pending") // 'pending' | 'approved' | 'refused' | 'revoked'
+  requestedBy        String    @map("requested_by") @db.Uuid
+  decidedBy          String?   @map("decided_by") @db.Uuid
+  decidedAt          DateTime? @map("decided_at") @db.Timestamptz()
+  decisionNote       String?   @map("decision_note")
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz()
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([requestingOfficeId])
+  @@map("data_share")
+}

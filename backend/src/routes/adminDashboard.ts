@@ -326,7 +326,7 @@ adminDashboardRouter.patch('/citizens/:personKey/government-ids', async (req, re
     recordId: personKey,
     action: 'update',
     actorUserId,
-    actorRole: 'admin',
+    actorRole: req.session.role,
     changedFields: { fields: Object.keys(parsed.data) },
   });
 
@@ -479,7 +479,7 @@ adminDashboardRouter.put('/households/:headPersonKey/profile', async (req, res) 
     return;
   }
 
-  res.json(await saveHouseholdProfile(client, headPersonKey, parsed.data, req.session.userId!, 'admin'));
+  res.json(await saveHouseholdProfile(client, headPersonKey, parsed.data, req.session.userId!, req.session.role!));
 });
 
 const createHouseholdSchema = z.object({ headPersonKey: z.string().uuid() });
@@ -513,7 +513,7 @@ adminDashboardRouter.post('/households', async (req, res) => {
     return;
   }
 
-  const result = await designateHouseholdHead(client, headPersonKey, actorUserId, 'admin');
+  const result = await designateHouseholdHead(client, headPersonKey, actorUserId, req.session.role!);
   if (!result.ok) {
     sendError(res, statusForHouseholdOpCode(result.code), result.code, result.message);
     return;
@@ -539,7 +539,7 @@ adminDashboardRouter.post('/households/:headPersonKey/members', async (req, res)
   const { personKey, relationToHead } = parsed.data;
   const actorUserId = req.session.userId!;
 
-  const result = await addHouseholdMember(client, headPersonKey, personKey, relationToHead, actorUserId, 'admin');
+  const result = await addHouseholdMember(client, headPersonKey, personKey, relationToHead, actorUserId, req.session.role!);
   if (!result.ok) {
     sendError(res, statusForHouseholdOpCode(result.code), result.code, result.message);
     return;
@@ -576,7 +576,7 @@ adminDashboardRouter.delete('/households/:headPersonKey/members/:personKey', asy
     recordId: personKey,
     action: 'update',
     actorUserId,
-    actorRole: 'admin',
+    actorRole: req.session.role,
     changedFields: { personParentKey: null, personRelationToHead: null, removedFromHousehold: headPersonKey },
   });
 
@@ -618,7 +618,7 @@ adminDashboardRouter.delete('/households/:headPersonKey', async (req, res) => {
     recordId: headPersonKey,
     action: 'update',
     actorUserId,
-    actorRole: 'admin',
+    actorRole: req.session.role,
     changedFields: { personIsHead: false },
   });
 

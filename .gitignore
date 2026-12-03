@@ -38,3 +38,7 @@ reference/Anti-AI-UI/
 
 # TypeScript incremental build cache.
 *.tsbuildinfo
+
+# Real personal data handed over by offices (RA 10173): never commit.
+*.xlsx
+*.xls

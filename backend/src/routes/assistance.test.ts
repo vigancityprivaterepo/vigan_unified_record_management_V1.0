@@ -61,7 +61,7 @@ describe('assistance across offices', () => {
 
   it('adds up releases per household and per program for the last 12 months', async () => {
     await city();
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent.get('/admin/assistance');
     expect(res.status).toBe(200);
     expect(res.body.households).toEqual({ total: 3, never: 1, once: 1, few: 0, many: 1 });
@@ -74,7 +74,7 @@ describe('assistance across offices', () => {
 
   it('follows the period and the barangay', async () => {
     await city();
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const from = new Date();
     from.setFullYear(from.getFullYear() - 3);
     const wide = await agent.get('/admin/assistance').query({ from: from.toISOString().slice(0, 10) });
@@ -91,7 +91,7 @@ describe('assistance across offices', () => {
 
   it('lists households, most assisted first, or only those not assisted, and logs who was shown', async () => {
     const { abad, cruz } = await city();
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const all = await agent.get('/admin/assistance/list');
     expect(all.body.total).toBe(3);
     expect(all.body.items[0]).toMatchObject({ headKey: abad.personKey, head: 'ABAD, ANA', members: 2, releases: 4, value: 8000, programs: 'Cash Aid (test), Food Packs (test)' });
@@ -112,7 +112,7 @@ describe('assistance across offices', () => {
 
   it("shows on the household's page what the household received", async () => {
     const { abad } = await city();
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent.get(`/admin/households/${abad.personKey}`);
     expect(res.body.assistance).toHaveLength(4);
     const amounts = res.body.assistance.map((a: { program: string; amount: number | null }) => [a.program, a.amount]);
@@ -124,7 +124,7 @@ describe('assistance across offices', () => {
     await prisma.officeRecord.updateMany({ where: { personKey: bello.personKey }, data: { isArchived: true } });
     const senior = await prisma.officeModule.findFirstOrThrow({ where: { slug: 'senior', office: { slug: 'cswd' } } });
     await prisma.officeRecord.create({ data: { moduleId: senior.id, personKey: bello.personKey, data: {}, createdBy: actor, updatedBy: actor } });
-    const agent = await loginAgent(app, 'admin.demo');
+    const agent = await loginAgent(app, 'dpo.demo');
     const res = await agent.get('/admin/assistance');
     expect(res.body.households).toMatchObject({ never: 2, once: 0 });
     expect(res.body.releases).toBe(5);

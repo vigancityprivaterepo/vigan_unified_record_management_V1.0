@@ -41,6 +41,7 @@ export const ICONS: Record<string, string[]> = {
   trendDown: ['M3 7l6 6 4-4 8 8', 'M15 17h6v-6'],
   search: ['M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0', 'm20 20-3.5-3.5'],
   link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
+  bell: ['M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
   help: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14', 'M12 17h.01'],
   moon: ['M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'],
   sun: ['M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', 'M12 2v2', 'M12 20v2', 'M4.9 4.9l1.4 1.4', 'M17.7 17.7l1.4 1.4', 'M2 12h2', 'M20 12h2', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4'],
@@ -71,7 +72,7 @@ export const HUE_CHOICES: Array<{ hue: number; label: string }> = [
   { hue: 20, label: 'Red' }, { hue: 195, label: 'Teal' }, { hue: 300, label: 'Violet' }, { hue: 110, label: 'Olive' },
 ];
 
-export const ADMIN_HUE = 35; // Vigan brick -- the admin console's own accent
+export const ADMIN_HUE = 160; // emerald -- the admin console's own accent (was 35, Vigan brick)
 
 // Used only until the accent_hue/icon migration has run, so the UI still
 // looks right against an older backend.
@@ -115,21 +116,21 @@ export function moduleIcon(m: Pick<OfficeModule, 'slug'>): string {
 // colors on one screen (admin charts, office chips) where a single --hue on
 // the shell can't express it.
 // Monochrome UI chrome: buttons, pills, card surfaces and borders are
-// charcoal (light) / muted emerald (dark). Color is kept only where it
+// emerald accent; grey surfaces in dark mode. Color is kept only where it
 // carries meaning -- office icon tiles/dots ('acc') and charts ('chart').
 // Set to false to bring back each office's tinted surfaces too.
 export const MONOCHROME = true;
 
 const MONO = {
   light: { acc: '#2F3744', soft: '#F2F3F5', line: '#D9DCE1', deep: '#1B2230', chart: '#3A4353' },
-  dark: { acc: '#2F6E5E', soft: '#1D443B', line: '#2B5A4E', deep: '#ECFDF5', chart: '#A9CFC1' },
+  dark: { acc: '#2F6E5E', soft: '#202328', line: '#2E3238', deep: '#ECEEF1', chart: '#C9CED6' },
 };
 
 // Distinct series in charts without hue: alternating dark/light greys so
 // neighbouring bars and donut slices stay tell-apart-able.
 const RAMP = {
   light: ['#1B2230', '#8A93A3', '#4B5563', '#B8BEC8', '#2F3744', '#6B7280', '#D5D9DF', '#3E4757'],
-  dark: ['#ECFDF5', '#5E9483', '#CFE6DD', '#3D7565', '#A9CFC1', '#2B5A4E', '#E0F2EA', '#7FA99A'],
+  dark: ['#ECEEF1', '#7E8592', '#C9CED6', '#5B616B', '#A6ADB8', '#3E434B', '#DDE1E6', '#8F96A1'],
 };
 export function chartColor(i: number, dark = document.documentElement.getAttribute('data-theme') === 'dark'): string {
   const r = dark ? RAMP.dark : RAMP.light;

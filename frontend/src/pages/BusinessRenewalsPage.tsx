@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
 import { Pagination } from '@/components/Pagination';
+import { Meter, PageHead, Panel, StatTile } from '@/components/overview/Panel';
 import { api, ApiError, type Paginated, type RenewalBusiness, type RenewalFilters, type RenewalSummary } from '@/lib/api';
+import { useAccess } from '@/lib/viewOnly';
+import '@/styles/overview.css';
 
 export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
+  const access = useAccess();
   const [summary, setSummary] = useState<RenewalSummary | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -25,36 +29,34 @@ export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
   const yearLabel = (y: number | 'none' | undefined) => (y === 'none' ? 'No permit year' : y === undefined ? 'Any year' : String(y));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div className="ws-page-head" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Business renewals</h1>        </div>
-      </div>
+    <div className="ov">
+      <PageHead title="Business renewals" sub={s ? `Permit year ${s.year} · ${s.total.toLocaleString()} businesses on record` : undefined} />
       {error != null && <LoadError what="business renewals" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
       {error == null && !s && <span className="spinner" />}
 
       {s && (
         <>
-          <div className="ws-kpis">
-            <Kpi label={`Renewed for ${s.year}`} value={s.renewed} sub={`of ${s.total.toLocaleString()} businesses on record`} />
-            <Kpi label={`Not renewed for ${s.year}`} value={s.notRenewed} sub={`last permit in ${s.year - 1}; most likely still operating`} onClick={() => setFilters({ lastYear: s.year - 1 })} />
-            <Kpi label="Lapsed longer" value={s.lapsedLonger} sub={`last permit in ${s.year - 2} or earlier; many may have closed`} />
-            <Kpi label="No permit year on record" value={s.noYear} sub="check these records" onClick={() => setFilters({ lastYear: 'none' })} />
+          <div className="ov-kpis">
+            <StatTile label={`Renewed for ${s.year}`} value={s.renewed.toLocaleString()} viz={<Meter value={s.renewed} of={s.total} label="Share renewed" />}
+              foot={`of ${s.total.toLocaleString()} on record`} />
+            <StatTile label={`Not renewed for ${s.year}`} value={s.notRenewed.toLocaleString()} action={s.notRenewed > 0}
+              foot={`Last permit ${s.year - 1}`} onClick={() => setFilters({ lastYear: s.year - 1 })} go="Show" />
+            <StatTile label="Lapsed longer" value={s.lapsedLonger.toLocaleString()} foot={`Last permit ${s.year - 2} or earlier`} />
+            <StatTile label="No permit year" value={s.noYear.toLocaleString()} action={s.noYear > 0} foot="Check these records"
+              onClick={() => setFilters({ lastYear: 'none' })} go="Show" />
           </div>
 
-          <div className="br-grid">
-            <TopList title={`Not renewed for ${s.year}, by barangay`} rows={s.notRenewedByBarangay} onPick={(name) => setFilters({ lastYear: s.year - 1, barangay: name })} />
-            <TopList title={`Not renewed for ${s.year}, by line of business`} rows={s.notRenewedByLine} onPick={(name) => setFilters({ lastYear: s.year - 1, line: name })} />
+          <div className="ov-grid ov-grid--two">
+            <TopList id="br-brgy" title="Not renewed, by barangay" rows={s.notRenewedByBarangay} onPick={(name) => setFilters({ lastYear: s.year - 1, barangay: name })} />
+            <TopList id="br-line" title="Not renewed, by line of business" rows={s.notRenewedByLine} onPick={(name) => setFilters({ lastYear: s.year - 1, line: name })} />
           </div>
 
-          <section className="ws-card ws-card--pad ws-stack-y">
-            <div className="ws-section-head">
-              <div className="grow">
-                <h2 style={{ margin: 0, fontSize: 18 }}>Businesses</h2>
-                <p className="ws-kpi-sub" style={{ margin: '4px 0 0' }}>
-                  {[yearLabel(filters.lastYear) === 'Any year' ? null : `Last permit: ${yearLabel(filters.lastYear)}`, filters.barangay, filters.line, filters.statusCode ? `BPLS status code ${filters.statusCode}` : null, filters.q ? `"${filters.q}"` : null].filter(Boolean).join(' · ') || 'All businesses'}
-                </p>
-              </div>
+          {access.names && <Panel id="br-list" title="Businesses" aside={
+            <span className="muted">
+              {[yearLabel(filters.lastYear) === 'Any year' ? null : `Last permit: ${yearLabel(filters.lastYear)}`, filters.barangay, filters.line, filters.statusCode ? `BPLS status code ${filters.statusCode}` : null, filters.q ? `"${filters.q}"` : null].filter(Boolean).join(' · ') || 'All businesses'}
+            </span>
+          }>
+            <div className="ov-sec-head">
               <select className="select" style={{ width: 'auto' }} aria-label="Last permit year" value={filters.lastYear === undefined ? '' : String(filters.lastYear)}
                 onChange={(e) => set({ lastYear: e.target.value === '' ? undefined : e.target.value === 'none' ? 'none' : Number(e.target.value) })}>
                 <option value="">Any last permit year</option>
@@ -66,7 +68,7 @@ export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
                 <option value="">Any status code</option>
                 {s.byStatusCode.filter((c) => c.code).map((c) => <option key={c.code} value={c.code!}>Code {c.code} ({c.count.toLocaleString()})</option>)}
               </select>
-              <form onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || undefined }); }} className="ws-list-search" style={{ height: 40, minWidth: 220 }}>
+              <form onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || undefined }); }} className="ws-list-search" style={{ height: 42, minWidth: 320 }}>
                 <Icon name="search" size={16} />
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Business, trade name or TAN" aria-label="Search businesses" />
               </form>
@@ -74,52 +76,39 @@ export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
                 <button type="button" className="btn btn--ghost" onClick={() => { setSearch(''); set({ barangay: undefined, line: undefined, statusCode: undefined, q: undefined }); }}>Clear filters</button>
               )}
             </div>
-            <BusinessTable officeId={officeId} filters={filters} />
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--t-muted)' }}>
+            <BusinessTable officeId={officeId} filters={filters} canExport={access.exports} />
+            <p className="ov-note">
               BPLS status codes are shown as recorded; their meanings have not been confirmed with BPLO yet, so no business is left out because of its code.
             </p>
-          </section>
+          </Panel>}
         </>
       )}
     </div>
   );
 }
 
-function Kpi({ label, value, sub, onClick }: { label: string; value: number; sub: string; onClick?: () => void }) {
-  const body = (
-    <>
-      <span className="ws-kpi-label">{label}</span>
-      <span className="ws-kpi-value">{value.toLocaleString()}</span>
-      <span className="ws-kpi-sub">{sub}</span>
-    </>
-  );
-  return onClick ? (
-    <button type="button" className="ws-card ws-kpi br-kpi-btn" onClick={onClick}>{body}</button>
-  ) : (
-    <div className="ws-card ws-kpi">{body}</div>
-  );
-}
-
-function TopList({ title, rows, onPick }: { title: string; rows: Array<{ name: string | null; count: number }>; onPick: (name: string) => void }) {
+function TopList({ id, title, rows, onPick }: { id: string; title: string; rows: Array<{ name: string | null; count: number }>; onPick: (name: string) => void }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
-    <section className="ws-card ws-card--pad ws-stack-y">
-      <h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2>
-      {rows.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>None.</p>}
-      <div>
+    <Panel id={id} title={title} aside={<span className="muted">Choose one to list them</span>}>
+      {rows.length === 0 && <p className="ov-note">None.</p>}
+      <ul className="ov-picks">
         {rows.map((r) => (
-          <button key={r.name ?? 'none'} type="button" className="br-row" disabled={!r.name} onClick={() => r.name && onPick(r.name)}>
-            <span className="br-name">{r.name ?? 'Not recorded'}</span>
-            <span className="ws-cov-bar" aria-hidden="true"><span style={{ width: `${(r.count / max) * 100}%` }} /></span>
-            <strong>{r.count.toLocaleString()}</strong>
-          </button>
+          <li key={r.name ?? 'none'}>
+            <button type="button" className="ov-pick" disabled={!r.name} onClick={() => r.name && onPick(r.name)}>
+              <span title={r.name ?? undefined}>{r.name ?? 'Not recorded'}</span>
+              <span className="ov-track" aria-hidden="true"><span style={{ width: `${(r.count / max) * 100}%` }} /></span>
+              <strong>{r.count.toLocaleString()}</strong>
+              {r.name ? <Icon name="chevR" size={16} /> : <span />}
+            </button>
+          </li>
         ))}
-      </div>
-    </section>
+      </ul>
+    </Panel>
   );
 }
 
-function BusinessTable({ officeId, filters }: { officeId?: string; filters: RenewalFilters }) {
+function BusinessTable({ officeId, filters, canExport }: { officeId?: string; filters: RenewalFilters; canExport: boolean }) {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Paginated<RenewalBusiness> | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -153,14 +142,16 @@ function BusinessTable({ officeId, filters }: { officeId?: string; filters: Rene
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <strong>{result ? `${result.total.toLocaleString()} ${result.total === 1 ? 'business' : 'businesses'}` : ''}</strong>
         <span style={{ flex: 1 }} />
-        <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={exporting || !result?.total}>
-          <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
-        </button>
+        {canExport && (
+          <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={exporting || !result?.total}>
+            <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+        )}
       </div>
       {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
       {error != null && <LoadError what="the business list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
       {error == null && !result && <span className="spinner" />}
-      {result && result.total === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>No businesses match these filters.</p>}
+      {result && result.total === 0 && <p className="ov-note">No businesses match these filters.</p>}
       {result && result.total > 0 && (
         <div className="table-scroll">
           <table className="table">
@@ -172,13 +163,13 @@ function BusinessTable({ officeId, filters }: { officeId?: string; filters: Rene
                 <tr key={b.recordId}>
                   <td>
                     <div style={{ fontWeight: 600 }}>{b.businessName ?? 'No name on record'}</div>
-                    {b.tradeName && b.tradeName !== b.businessName && <div style={{ fontSize: 13, color: 'var(--t-muted)' }}>{b.tradeName}</div>}
+                    {b.tradeName && b.tradeName !== b.businessName && <div className="muted">{b.tradeName}</div>}
                   </td>
                   <td>{b.line ?? ''}</td>
                   <td>{b.barangay ?? 'Not recorded'}</td>
                   <td>{b.lastYear ?? 'None'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{b.validUntil ?? ''}</td>
-                  <td className="mono" style={{ fontSize: 13 }}>{b.tan ?? ''}</td>
+                  <td className="mono">{b.tan ?? ''}</td>
                   <td>{b.statusCode ?? ''}</td>
                 </tr>
               ))}

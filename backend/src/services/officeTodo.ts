@@ -16,9 +16,13 @@ import { countGap, toGapRule } from './programGaps';
 export type TodoItem = {
   key: string;
   count: number;
+  // Reads after the count: "360" + "seniors not on the Senior Citizen list".
   label: string;
+  // Only when it adds something; empty otherwise.
   detail: string;
   go: string; // office tab: 'gaps' | 'disaster' | 'renewals' | `records:${moduleId}`
+  // The program the item is about, when it is about one (program pages show it).
+  moduleId?: string;
 };
 
 export async function officeTodo(client: PrismaClient, officeId: string): Promise<TodoItem[]> {
@@ -31,8 +35,8 @@ export async function officeTodo(client: PrismaClient, officeId: string): Promis
     const { total } = await countGap(client, toGapRule(row), {});
     if (total > 0) {
       items.push({
-        key: `gap:${row.id}`, count: total, label: row.name, go: 'gaps',
-        detail: row.kind === 'conflict' ? 'Check before the next payout or report' : 'Not yet in this program; open the list to follow up',
+        key: `gap:${row.id}`, count: total, label: row.name, go: 'gaps', moduleId: row.targetModuleId,
+        detail: row.kind === 'conflict' ? 'Check these before the next payout or report' : '',
       });
     }
   }
@@ -40,19 +44,19 @@ export async function officeTodo(client: PrismaClient, officeId: string): Promis
   if (slugs.has('evacuees')) {
     const { totals } = await summarize(client, {});
     if (totals.evacuatedNow > 0) {
-      items.push({ key: 'evacuated', count: totals.evacuatedNow, label: 'Residents who may need help, in an evacuation center now', detail: 'Not yet marked as returned home', go: 'disaster' });
+      items.push({ key: 'evacuated', count: totals.evacuatedNow, label: 'residents who may need help are in an evacuation center now', detail: '', go: 'disaster' });
     }
     const latest = (await reliefEvents(client))[0];
     if (latest) {
       const r = (await summarize(client, { event: latest.event })).totals;
       const left = r.households - r.reliefHouseholds;
-      if (left > 0) items.push({ key: 'relief', count: left, label: `Households not yet reached by relief: ${latest.label}`, detail: `Of ${r.households.toLocaleString()} households that may need help`, go: 'disaster' });
+      if (left > 0) items.push({ key: 'relief', count: left, label: `of ${r.households.toLocaleString()} households have not received relief for ${latest.label}`, detail: '', go: 'disaster' });
     }
   }
 
   if (slugs.has(BUSINESS_PERMITS_SLUG)) {
     const s = await summarizeRenewals(client);
-    if (s.notRenewed > 0) items.push({ key: 'renewals', count: s.notRenewed, label: `Businesses not renewed for ${s.year}`, detail: `Last permit was in ${s.year - 1}`, go: 'renewals' });
+    if (s.notRenewed > 0) items.push({ key: 'renewals', count: s.notRenewed, label: `businesses have not renewed for ${s.year} (last permit ${s.year - 1})`, detail: '', go: 'renewals' });
   }
 
   const pending = await client.duplicateReviewQueueItem.groupBy({
@@ -61,7 +65,7 @@ export async function officeTodo(client: PrismaClient, officeId: string): Promis
   for (const p of pending) {
     const m = modules.find((x) => x.id === p.moduleId);
     if (m && p._count._all > 0) {
-      items.push({ key: `review:${m.id}`, count: p._count._all, label: `${m.name} registrations waiting for duplicate review`, detail: 'The administrator decides; nothing to do here yet', go: `records:${m.id}` });
+      items.push({ key: `review:${m.id}`, count: p._count._all, label: `${m.name} registrations are waiting for duplicate review`, detail: 'The administrator decides; nothing to do here yet', go: `records:${m.id}`, moduleId: m.id });
     }
   }
   return items;

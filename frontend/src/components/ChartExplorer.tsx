@@ -4,6 +4,7 @@ import { Icon } from '@/components/Icon';
 import { Pagination } from '@/components/Pagination';
 import { api, ApiError, type ChartHistory, type ChartModuleProfile, type ChartRecords, type DashboardWidget } from '@/lib/api';
 import { axisProps, ChartTooltip, gridProps, legendProps, seriesColor } from '@/lib/chartTheme';
+import { useAccess } from '@/lib/viewOnly';
 
 // Under an opened chart: the records it counts, the same numbers month by
 // month, and what its programs collect. `label` is the bar, slice or point
@@ -82,6 +83,8 @@ export function ChartExplorer({ widget, base, label, onClear, withRecords = true
 const fail = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
 function Records({ base, moduleId, label }: { base: string; moduleId: string; label: string | null }) {
+  // Only the DPO downloads files of people (lib/viewOnly.ts).
+  const { exports: canExport } = useAccess();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ChartRecords | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,9 +120,11 @@ function Records({ base, moduleId, label }: { base: string; moduleId: string; la
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <span style={{ fontWeight: 600 }}>{data.total.toLocaleString()} {data.total === 1 ? 'record' : 'records'}</span>
         <span style={{ flex: 1 }} />
-        <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={handleExport} disabled={exporting}>
-          <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
-        </button>
+        {canExport && (
+          <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={handleExport} disabled={exporting}>
+            <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+        )}
       </div>
       <div className="table-scroll">
         <table className="table">
@@ -175,8 +180,9 @@ function History({ widget, base, label }: { widget: DashboardWidget; base: strin
   if (error) return <div className="field-error">{error}</div>;
   if (!data) return <span className="spinner sm" />;
 
-  const sums = widget.measure.startsWith('sum:');
-  const measured = sums ? `Total of ${widget.measure.slice(4).replace(/_/g, ' ')}` : widget.measure === 'people' ? 'People' : 'Records';
+  // History follows the chart's first measure (backend widgetExploreHandlers).
+  const measured = widget.measures[0]?.label ?? 'Records';
+  const sums = (widget.measures[0]?.id ?? widget.measure).startsWith('sum:');
   const points = data.months.map((m) => ({ month: m.month, ...Object.fromEntries(widget.sourceModules.map((s, i) => [s.id, m.values[i] ?? 0])) }));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

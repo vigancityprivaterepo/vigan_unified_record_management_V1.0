@@ -165,6 +165,8 @@ async function main() {
     { username: 'agri.demo', fullName: 'Agriculture Demo Staff', role: 'office_staff' as const, officeId: agricultureOffice.id },
     { username: 'civilreg.demo', fullName: 'Civil Registry Demo Staff', role: 'office_staff' as const, officeId: civilRegistryOffice.id },
     { username: 'admin.demo', fullName: 'Admin Demo', role: 'admin' as const, officeId: null },
+    { username: 'dpo.demo', fullName: 'DPO Demo', role: 'dpo' as const, officeId: null },
+    { username: 'mayor.demo', fullName: 'Mayor Demo', role: 'mayor' as const, officeId: null },
   ];
   for (const account of STAFF_ACCOUNTS) {
     await prisma.staffAccount.create({ data: { ...account, passwordHash } });
@@ -475,7 +477,7 @@ async function main() {
   console.log(`Seeded ${citizenCount} citizens across ${householdHeadCount} households, ${BARANGAYS.length} barangays.`);
   console.log(`Also seeded 3 offices (CSWD, Agriculture, Civil Registry) with 6 modules and their office_record fixtures.`);
   console.log(`Note for Phase 2 fuzzy-match testing: surname "Santos" appears twice (Eduardo/VIG-002, Ederlina/VIG-003) for unrelated people -- resolvePerson() must NOT merge on surname alone.`);
-  console.log(`Seeded 4 demo staff accounts (admin.demo, cswd.demo, agri.demo, civilreg.demo), password "${DEV_PASSWORD}" for all -- dev/test only.`);
+  console.log(`Seeded 6 demo staff accounts (admin.demo, dpo.demo, mayor.demo, cswd.demo, agri.demo, civilreg.demo), password "${DEV_PASSWORD}" for all -- dev/test only.`);
 }
 
 main()

@@ -6,6 +6,7 @@ import { UploadValidationError } from './lib/documentUpload';
 import { sendError } from './lib/errors';
 import { createSessionMiddleware } from './lib/session';
 import { adminDashboardRouter } from './routes/adminDashboard';
+import { adminDataSharesRouter } from './routes/adminDataShares';
 import { officeWidgetsRouter } from './routes/officeWidgets';
 import { adminAicsBridgeRouter } from './routes/adminAicsBridge';
 import { adminAssistanceRouter } from './routes/adminAssistance';
@@ -23,12 +24,35 @@ import { adminSettingsRouter } from './routes/adminSettings';
 import { adminUsersRouter } from './routes/adminUsers';
 import { createAuthRouter, type LoginRateLimitOptions } from './routes/auth';
 import { barangaysRouter } from './routes/barangays';
+import { mayorDashboardRouter } from './routes/mayorDashboard';
+import { adminNotificationsRouter } from './routes/adminNotifications';
 import { officeRouter } from './routes/office';
+import { officeDataSharesRouter } from './routes/officeDataShares';
 import { officeImportRouter } from './routes/officeImport';
 import { officeListsRouter } from './routes/officeLists';
 
 // Factory rather than a module-level app instance so tests can build an app
 // with a short session idle timeout without touching global env state.
+// Which browser origins may call the API with the staff member's session
+// cookie: the CORS_ORIGIN list, and the same frontend opened by the server's
+// LAN address (http://<ip>:5173, not known ahead of time) -- but only on a
+// frontend port from that list. Other apps on the same server (AICS and the
+// rest run on other ports) share the "site" for cookies, so allowing any
+// port would let their pages read citizen data (security review 2026-10-21).
+export function corsAllows(origin: string | undefined, hostHeader: string | undefined): boolean {
+  if (!origin) return false;
+  if (env.corsOrigins.includes(origin)) return true;
+  try {
+    const o = new URL(origin);
+    const host = hostHeader?.replace(/:\d+$/, '');
+    const portOf = (u: URL) => u.port || (u.protocol === 'https:' ? '443' : '80');
+    const frontendPorts = new Set(env.corsOrigins.flatMap((c) => { try { return [portOf(new URL(c))]; } catch { return []; } }));
+    return o.hostname === host && frontendPorts.has(portOf(o));
+  } catch {
+    return false;
+  }
+}
+
 export function createApp(options?: {
   sessionIdleTimeoutMs?: number;
   loginRateLimit?: LoginRateLimitOptions;
@@ -40,22 +64,9 @@ export function createApp(options?: {
   // "*" isn't allowed together with credentials: true.
   // exposedHeaders: lets the browser read the export file name across the
   // frontend/backend origins (otherwise every CSV saves under a fallback name).
-  // Besides CORS_ORIGIN, an origin on the same host as the request is allowed:
-  // the app is also opened by the server's LAN address (http://<ip>:5173), and
-  // that address isn't known ahead of time.
   app.use(
     cors((req, callback) => {
-      const origin = req.headers.origin;
-      const host = req.headers.host?.replace(/:\d+$/, '');
-      let allowed = false;
-      if (origin) {
-        try {
-          allowed = env.corsOrigins.includes(origin) || new URL(origin).hostname === host;
-        } catch {
-          allowed = false;
-        }
-      }
-      callback(null, { origin: allowed, credentials: true, exposedHeaders: ['Content-Disposition'] });
+      callback(null, { origin: corsAllows(req.headers.origin, req.headers.host), credentials: true, exposedHeaders: ['Content-Disposition'] });
     }),
   );
   // 2mb: a bulk import chunk (up to 500 spreadsheet rows) exceeds the 100kb default.
@@ -67,10 +78,20 @@ export function createApp(options?: {
   });
 
   app.use('/auth', createAuthRouter({ loginRateLimit: options?.loginRateLimit }));
+  // Signed in with a password someone else set (an administrator reset, a
+  // DPO activation): nothing but /auth until the person chooses their own.
+  app.use((req, res, next) => {
+    if (req.session.mustChangePassword) {
+      sendError(res, 403, 'PASSWORD_CHANGE_REQUIRED', 'Choose a new password before continuing');
+      return;
+    }
+    next();
+  });
   app.use('/barangays', barangaysRouter);
   app.use('/offices', officeWidgetsRouter);
   app.use('/offices', officeListsRouter);
   app.use('/offices', officeImportRouter);
+  app.use('/offices', officeDataSharesRouter);
   app.use('/offices', officeRouter);
   app.use('/admin/duplicate-review-queue', adminReviewRouter);
   app.use('/admin/duplicate-citizens', adminDuplicateCitizensRouter);
@@ -85,7 +106,10 @@ export function createApp(options?: {
   app.use('/admin/assistance', adminAssistanceRouter);
   app.use('/admin/aics-bridge', adminAicsBridgeRouter);
   app.use('/admin/privacy', adminPrivacyRouter);
+  app.use('/admin/data-shares', adminDataSharesRouter);
   app.use('/admin/heritage', adminHeritageRouter);
+  app.use('/admin/mayor-dashboard', mayorDashboardRouter);
+  app.use('/admin/notifications', adminNotificationsRouter);
   app.use('/admin', adminDashboardRouter);
 
   // multer's file-size-limit and fileFilter rejections arrive here (they

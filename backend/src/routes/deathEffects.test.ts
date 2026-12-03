@@ -72,10 +72,10 @@ describe('recording a death updates the household and program lists', () => {
     expect(death).toMatchObject({ isArchived: false, personKey: f.head.personKey });
 
     // Gone from the Citizens list and the household; the household lists under its new head.
-    const admin = await loginAgent(app, 'admin.demo');
-    const citizens = await admin.get('/admin/citizens').query({ q: 'DOMINGO' });
+    const dpo = await loginAgent(app, 'dpo.demo');
+    const citizens = await dpo.get('/admin/citizens').query({ q: 'DOMINGO' });
     expect(citizens.body.items.map((c: { personFname: string }) => c.personFname).sort()).toEqual(['CORAZON', 'ELENA']);
-    const households = await admin.get('/admin/households').query({ q: 'DOMINGO' });
+    const households = await dpo.get('/admin/households').query({ q: 'DOMINGO' });
     expect(households.body.items).toHaveLength(1);
     expect(households.body.items[0]).toMatchObject({ personKey: f.spouse.personKey, memberCount: 2 });
   });

@@ -4,6 +4,10 @@ import { IconButton } from '@/components/IconButton';
 import { EDIT_ICON, TRASH_ICON } from '@/lib/actionIcons';
 import { api, ApiError, type DashboardWidget, type WidgetSeriesRow } from '@/lib/api';
 import { axisProps, capSlices, ChartTooltip, gridProps, legendProps, MAX_DONUT_SLICES, mutedColor, seriesColor } from '@/lib/chartTheme';
+import { widgetSeries } from '@/lib/widgetSeries';
+
+// Peso totals reach the millions; the axis shows them short (1.2M).
+const compact = (n: number) => new Intl.NumberFormat('en-PH', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
 // Chart styling comes from lib/chartTheme (palette, axes, tooltip card).
 // DESIGN.md sets MOTION 1 (hover and focus only), so charts draw without an
@@ -19,6 +23,7 @@ export function WidgetCard({
   loadData,
   onSelect,
   selected,
+  tall = false,
 }: {
   widget: DashboardWidget;
   onEdit?: () => void;
@@ -28,9 +33,12 @@ export function WidgetCard({
   // Clicking a bar, slice or point picks that group (its label).
   onSelect?: (label: string) => void;
   selected?: string | null;
+  // Opened on its own (full-screen view): the chart takes most of the height.
+  tall?: boolean;
 }) {
   const [rows, setRows] = useState<WidgetSeriesRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const chartHeight = tall ? 'clamp(280px, 55vh, 620px)' : 220;
 
   useEffect(() => {
     (loadData ?? api.getDashboardWidgetData)(widget.id)
@@ -40,20 +48,24 @@ export function WidgetCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [widget.id]);
 
-  // Recharts wants one row per point with a key per series -- turn each
-  // module's aligned `counts[i]` into `row[moduleId] = count`.
+  // One series per program and measure (lib/widgetSeries.ts). Recharts wants
+  // one row per point with a key per series: `row[series.key] = value`.
   // Months read left to right (the API orders groups by size).
+  const series = widgetSeries(widget);
+  const firstMeasure = series.filter((x) => x.measureIndex === 0);
+  const hasRight = series.some((x) => x.axis === 'right');
   const byMonth = widget.groupBy[0] === 'month';
   const chartData = rows
     ?.map((r) => ({
       label: r.label,
-      ...Object.fromEntries(widget.sourceModules.map((m, i) => [m.id, r.counts[i] ?? 0])),
+      ...Object.fromEntries(series.map((x) => [x.key, r.counts[x.index] ?? 0])),
     }))
     .sort((a, b) => (byMonth ? String(a.label).localeCompare(String(b.label)) : 0));
-  const slices = capSlices((rows ?? []).map((r) => ({ label: r.label ?? '(blank)', value: r.counts.reduce((a, c) => a + c, 0) })));
-  const ariaLabel = `${widget.title}: ${widget.chartType} chart of ${widget.sourceModules.map((m) => m.name).join(', ')}`;
+  // A donut and the big number add up one measure (a donut always has one).
+  const slices = capSlices((rows ?? []).map((r) => ({ label: r.label ?? '(blank)', value: firstMeasure.reduce((a, x) => a + (r.counts[x.index] ?? 0), 0) })));
+  const ariaLabel = `${widget.title}: ${widget.chartType} chart of ${series.map((x) => x.name).join(', ')}`;
 
-  const total = rows?.[0]?.counts.reduce((sum, c) => sum + c, 0) ?? 0;
+  const total = firstMeasure.reduce((sum, x) => sum + (rows?.[0]?.counts[x.index] ?? 0), 0);
   // Past the slice limit the last donut slice is several small groups added
   // together, so there is no single group to open.
   const isMerged = (i: number) => (rows?.length ?? 0) > MAX_DONUT_SLICES && i === slices.length - 1;
@@ -66,6 +78,7 @@ export function WidgetCard({
     widget.filterSex ? `Sex: ${widget.filterSex === 'M' ? 'Male' : 'Female'}` : null,
     widget.filterMonth ? `Month: ${widget.filterMonth}` : null,
     widget.filterFieldValue ? `Only: ${widget.filterFieldValue}` : null,
+    widget.filterAlsoInModuleName ? `Also in ${widget.filterAlsoInModuleName}` : null,
   ].filter((p): p is string => p !== null);
 
   return (
@@ -101,11 +114,11 @@ export function WidgetCard({
           <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 32, color: 'var(--t-base)', fontVariantNumeric: 'tabular-nums' }}>
             {total.toLocaleString()}
           </div>
-          {widget.sourceModules.length > 1 && (
+          {series.length > 1 && (
             <ul style={{ marginTop: 8, fontSize: 12, color: 'var(--t-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {widget.sourceModules.map((m, i) => (
-                <li key={m.id}>
-                  {m.name}: {(rows[0]?.counts[i] ?? 0).toLocaleString()}
+              {series.map((x) => (
+                <li key={x.key}>
+                  {x.name}: {(rows[0]?.counts[x.index] ?? 0).toLocaleString()}
                 </li>
               ))}
             </ul>
@@ -114,17 +127,18 @@ export function WidgetCard({
       )}
 
       {chartData && chartData.length > 0 && widget.chartType === 'bar' && (
-        <div style={{ height: 220 }} role="img" aria-label={ariaLabel}>
+        <div style={{ height: chartHeight }} role="img" aria-label={ariaLabel}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: -8 }} style={clickable}
               onClick={(e) => { if (onSelect && e?.activeLabel != null) onSelect(String(e.activeLabel)); }}>
               <CartesianGrid {...gridProps} />
               <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={8} />
-              <YAxis {...axisProps} allowDecimals={false} width={44} domain={[0, 'auto']} />
+              <YAxis yAxisId="left" {...axisProps} allowDecimals={false} width={44} domain={[0, 'auto']} tickFormatter={compact} />
+              {hasRight && <YAxis yAxisId="right" orientation="right" {...axisProps} width={48} domain={[0, 'auto']} tickFormatter={compact} />}
               <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--primary)', fillOpacity: 0.06 }} />
-              {widget.sourceModules.length > 1 && <Legend {...legendProps} />}
-              {widget.sourceModules.map((m, i) => (
-                <Bar key={m.id} dataKey={m.id} name={m.name} fill={seriesColor(i)} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              {series.length > 1 && <Legend {...legendProps} />}
+              {series.map((x, i) => (
+                <Bar key={x.key} yAxisId={x.axis} dataKey={x.key} name={x.name} fill={seriesColor(i)} radius={[4, 4, 0, 0]} isAnimationActive={false}>
                   {chartData.map((d) => <Cell key={String(d.label)} fillOpacity={dim(d.label)} />)}
                 </Bar>
               ))}
@@ -134,7 +148,7 @@ export function WidgetCard({
       )}
 
       {rows && rows.length > 0 && widget.chartType === 'donut' && (
-        <div style={{ height: 240 }} role="img" aria-label={ariaLabel}>
+        <div style={{ height: tall ? chartHeight : 240 }} role="img" aria-label={ariaLabel}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie data={slices} dataKey="value" nameKey="label" innerRadius="58%" outerRadius="85%" paddingAngle={1} isAnimationActive={false}
@@ -152,18 +166,19 @@ export function WidgetCard({
       )}
 
       {chartData && chartData.length > 0 && widget.chartType === 'line' && (
-        <div style={{ height: 220 }} role="img" aria-label={ariaLabel}>
+        <div style={{ height: chartHeight }} role="img" aria-label={ariaLabel}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: -8 }} style={clickable}
               onClick={(e) => { if (onSelect && e?.activeLabel != null) onSelect(String(e.activeLabel)); }}>
               <CartesianGrid {...gridProps} />
               <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={8} />
-              <YAxis {...axisProps} allowDecimals={false} width={44} domain={[0, 'auto']} />
+              <YAxis yAxisId="left" {...axisProps} allowDecimals={false} width={44} domain={[0, 'auto']} tickFormatter={compact} />
+              {hasRight && <YAxis yAxisId="right" orientation="right" {...axisProps} width={48} domain={[0, 'auto']} tickFormatter={compact} />}
               <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--t-light)', strokeWidth: 1, strokeDasharray: '4 4' }} />
-              {widget.sourceModules.length > 1 && <Legend {...legendProps} />}
-              {widget.sourceModules.map((m, i) => (
-                <Line key={m.id} type="monotone" dataKey={m.id} name={m.name} stroke={seriesColor(i)} strokeWidth={i === 0 ? 2.5 : 1.75} isAnimationActive={false}
-                  dot={selected != null ? (p: { cx?: number; cy?: number; payload?: { label?: string | null } }) => (p.payload?.label === selected ? <circle key={`${m.id}-${p.payload.label}`} cx={p.cx} cy={p.cy} r={5} fill={seriesColor(i)} /> : <g key={`${m.id}-${p.payload?.label}`} />) : false} />
+              {series.length > 1 && <Legend {...legendProps} />}
+              {series.map((x, i) => (
+                <Line key={x.key} yAxisId={x.axis} type="monotone" dataKey={x.key} name={x.name} stroke={seriesColor(i)} strokeWidth={i === 0 ? 2.5 : 1.75} isAnimationActive={false}
+                  dot={selected != null ? (p: { cx?: number; cy?: number; payload?: { label?: string | null } }) => (p.payload?.label === selected ? <circle key={`${x.key}-${p.payload.label}`} cx={p.cx} cy={p.cy} r={5} fill={seriesColor(i)} /> : <g key={`${x.key}-${p.payload?.label}`} />) : false} />
               ))}
             </LineChart>
           </ResponsiveContainer>

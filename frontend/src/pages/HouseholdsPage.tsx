@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAccess } from '@/lib/viewOnly';
 import { CitizenPicker } from '@/components/CitizenPicker';
 import { Icon } from '@/components/Icon';
 import { IconButton } from '@/components/IconButton';
@@ -58,6 +59,8 @@ const PERSON_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // initialQuery: a name from the top-bar search, or a person_key when a
 // citizen's profile links here ("Open household").
 export function HouseholdsPage({ initialQuery = '' }: { initialQuery?: string } = {}) {
+  // Registry corrections are the DPO's (the mayor reads only).
+  const canEdit = useAccess().privacy;
   const [query, setQuery] = useState(PERSON_KEY.test(initialQuery) ? '' : initialQuery);
   // Jumping in from a profile searches by key once; typing replaces it.
   const [keyFilter, setKeyFilter] = useState(PERSON_KEY.test(initialQuery) ? initialQuery : '');
@@ -125,10 +128,12 @@ export function HouseholdsPage({ initialQuery = '' }: { initialQuery?: string } 
         <div className="grow">
           <h1>Households</h1>
         </div>
-        <button className="btn btn--primary btn--lg" onClick={() => setCreating(true)}>
-          <Icon name="plus" size={16} strokeWidth={2.4} />
-          Create household
-        </button>
+        {canEdit && (
+          <button className="btn btn--primary btn--lg" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={16} strokeWidth={2.4} />
+            Create household
+          </button>
+        )}
       </div>
 
       {error && (
@@ -259,6 +264,8 @@ function LivingConditions({
   onSaved: () => void;
   onError: (message: string) => void;
 }) {
+  // Registry corrections are the DPO's (the mayor reads only).
+  const canEdit = useAccess().privacy;
   const [draft, setDraft] = useState<Record<string, string | null> | null>(null);
   const [saving, setSaving] = useState(false);
   const answered = fields.filter((f) => profile?.values[f.key]).length;
@@ -289,7 +296,7 @@ function LivingConditions({
             </div>
           )}
         </div>
-        {!draft && (
+        {!draft && canEdit && (
           <button
             type="button"
             className="btn btn--ghost ws-topbar-btn"
@@ -356,6 +363,8 @@ function HouseholdPanel({
   onDisbanded: () => void;
   onError: (message: string) => void;
 }) {
+  // Registry corrections are the DPO's (the mayor reads only).
+  const canEdit = useAccess().privacy;
   const [addingMember, setAddingMember] = useState(false);
   const [busyPersonKey, setBusyPersonKey] = useState<string | null>(null);
   const [disbanding, setDisbanding] = useState(false);
@@ -437,7 +446,7 @@ function HouseholdPanel({
             </span>
           ))}
         </span>
-        {isHead ? (
+        {!canEdit ? null : isHead ? (
           <IconButton
             label={detail.members.length > 0 ? 'Disband (remove every member first)' : 'Disband household'}
             icon={X_ICON}
@@ -501,10 +510,12 @@ function HouseholdPanel({
       <div className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
           <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Family tree</h2>
-          <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => setAddingMember(true)}>
-            <Icon name="plus" size={15} />
-            Add member
-          </button>
+          {canEdit && (
+            <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => setAddingMember(true)}>
+              <Icon name="plus" size={15} />
+              Add member
+            </button>
+          )}
         </div>
         {addingMember && (
           <Modal title="Add member" eyebrow={`${household.personLname} household`} onClose={() => setAddingMember(false)}>

@@ -41,7 +41,7 @@ const CATEGORICAL_DARK = ['#2DD4BF', '#56B4E9', '#F0884A', '#E3A3C9', '#F2C063',
 
 // Reuses the app's existing muted-text tokens rather than inventing a new
 // gray -- see adminator.css's --t-muted.
-const OTHER_GRAY: Record<Theme, string> = { light: '#9CA3AF', dark: '#6F9C8D' };
+const OTHER_GRAY: Record<Theme, string> = { light: '#9CA3AF', dark: '#7E8592' };
 
 export function categoricalPalette(theme: Theme): string[] {
   return theme === 'dark' ? CATEGORICAL_DARK : CATEGORICAL_LIGHT;
@@ -65,7 +65,7 @@ const SEQUENTIAL_BLUE_LIGHT = [
   '#E6F4F1', '#CCE9E3', '#B2DDD5', '#99D2C7', '#7FC6B9', '#66BAAB', '#4DAE9D', '#33A28F', '#1A9681', '#0F766E', '#0B6A62', '#085D56', '#054F49',
 ];
 
-const DARK_CHART_SURFACE = '#183D35';
+const DARK_CHART_SURFACE = '#1A1D21';
 const DARK_CATEGORICAL_BLUE = '#2DD4BF';
 
 function clamp01(n: number): number {

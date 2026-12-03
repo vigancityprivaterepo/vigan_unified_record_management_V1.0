@@ -3,7 +3,7 @@ import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
 import { Pagination } from '@/components/Pagination';
 import { api, ApiError, type AicsBridgeStatus, type AssistanceFilters, type AssistanceSummary, type AssistanceTimes, type AssistedHousehold, type Paginated } from '@/lib/api';
-import { useViewOnly } from '@/lib/viewOnly';
+import { useAccess } from '@/lib/viewOnly';
 
 const peso = (n: number) => `₱${n.toLocaleString('en-PH', { maximumFractionDigits: 0 })}`;
 const TIMES: Array<[AssistanceTimes, string]> = [
@@ -17,7 +17,9 @@ const TIMES: Array<[AssistanceTimes, string]> = [
 // assistance" is one release, added up per household. See backend
 // services/assistance.ts.
 export function AssistancePage() {
-  const viewOnly = useViewOnly();
+  const access = useAccess();
+  // The households behind the counts carry names.
+  const viewOnly = !access.names;
   const [filters, setFilters] = useState<AssistanceFilters>({});
   const [summary, setSummary] = useState<AssistanceSummary | null>(null);
   const [barangays, setBarangays] = useState<Array<{ code: string; name: string }>>([]);
@@ -55,7 +57,7 @@ export function AssistancePage() {
           {barangays.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
       </div>
-      {!viewOnly && <AicsConnection />}
+      {access.edit && <AicsConnection />}
       {error != null && <LoadError what="assistance" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
       {error == null && !s && <span className="spinner" />}
 
@@ -114,9 +116,7 @@ export function AssistancePage() {
             </section>
           </div>
 
-          {viewOnly ? (
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--t-muted)' }}>For the list of households, ask the administrator.</p>
-          ) : (
+          {!viewOnly && (
             <section className="ws-card ws-card--pad ws-stack-y">
               <div className="ws-section-head">
                 <div className="grow">
@@ -178,6 +178,7 @@ function Kpi({ label, value, sub, onClick }: { label: string; value: string; sub
 }
 
 function HouseholdTable({ filters }: { filters: AssistanceFilters }) {
+  const { exports: canExport } = useAccess();
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Paginated<AssistedHousehold> | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -211,9 +212,11 @@ function HouseholdTable({ filters }: { filters: AssistanceFilters }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <strong>{result ? `${result.total.toLocaleString()} ${result.total === 1 ? 'household' : 'households'}` : ''}</strong>
         <span style={{ flex: 1 }} />
-        <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={exporting || !result?.total}>
-          <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
-        </button>
+        {canExport && (
+          <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={exporting || !result?.total}>
+            <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+        )}
       </div>
       {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
       {error != null && <LoadError what="the household list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}

@@ -9,11 +9,12 @@ import { env } from '../env';
 // values (everything except app_service, which is auth-subsystem only).
 const clients = new Map<StaffRole, PrismaClient>();
 
-// A 'viewer' has no Postgres role of its own. The only routes it reaches are
-// the read-only, counts-only ones listed in middleware/auth.ts, which were
-// written for admin, so it reads through the admin connection.
+// 'viewer', 'dpo' and 'mayor' have no Postgres role of their own. The routes
+// they reach were written for admin, and middleware/auth.ts limits them to
+// reading (the DPO also answers data requests and decides data sharing), so
+// they go through the admin connection.
 export function getPrismaForRole(role: StaffRole): PrismaClient {
-  const dbRole = role === 'viewer' ? 'admin' : role;
+  const dbRole = role === 'viewer' || role === 'dpo' || role === 'mayor' ? 'admin' : role;
   let client = clients.get(dbRole);
   if (!client) {
     client = new PrismaClient({ datasources: { db: { url: env.databaseUrlForRole(dbRole) } } });

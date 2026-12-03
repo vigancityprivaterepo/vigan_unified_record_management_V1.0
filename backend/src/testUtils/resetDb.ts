@@ -12,6 +12,7 @@ import { prisma } from '../lib/prisma';
 // upsert on a fixed code) instead of relying on a clean slate.
 export async function resetDb(): Promise<void> {
   await prisma.auditLog.deleteMany();
+  await prisma.dataShare.deleteMany();
   await prisma.duplicateReviewQueueItem.deleteMany();
   await prisma.dashboardWidget.deleteMany();
   await prisma.officeRecord.deleteMany();

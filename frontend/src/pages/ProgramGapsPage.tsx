@@ -4,9 +4,12 @@ import { Checkbox } from '@/components/Checkbox';
 import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
 import { Modal } from '@/components/Modal';
-import { OfficeMark } from '@/components/OfficeMark';
 import { Pagination } from '@/components/Pagination';
-import { useViewOnly } from '@/lib/viewOnly';
+import { ReadyRules } from '@/components/ReadyRules';
+import { Meter, PageHead, Panel, StatTile } from '@/components/overview/Panel';
+import { officeColor, ICONS } from '@/lib/officeTheme';
+import '@/styles/overview.css';
+import { useAccess } from '@/lib/viewOnly';
 import { api, ApiError, type GapPerson, type GapRuleInput, type GapRuleSummary, type OutreachFilter, type OutreachStatus, type Paginated } from '@/lib/api';
 
 type Program = { id: string; name: string; officeName: string };
@@ -25,8 +28,9 @@ export function ProgramGapsPage({ officeId }: { officeId?: string } = {}) {
   const [barangayCode, setBarangayCode] = useState('');
   const [openRule, setOpenRule] = useState<GapRuleSummary | null>(null);
   const [managing, setManaging] = useState(false);
-  // A view-only account sees the counts; the names behind them stay closed.
-  const viewOnly = useViewOnly();
+  // Who may open the names behind a count, and who manages the rules.
+  const access = useAccess();
+  const viewOnly = !access.names;
 
   useEffect(() => {
     api.barangays().then(setBarangays).catch(() => setBarangays([]));
@@ -41,29 +45,38 @@ export function ProgramGapsPage({ officeId }: { officeId?: string } = {}) {
   const missing = active.filter((r) => r.kind === 'missing');
   const conflict = active.filter((r) => r.kind === 'conflict');
   const barangayName = barangays.find((b) => b.code === barangayCode)?.name;
+  const sum = (rs: GapRuleSummary[]) => rs.reduce((n, r) => n + (r.total ?? 0), 0);
+  const waiting = sum(missing);
+  const reached = missing.reduce((n, r) => n + (r.outreach ? contacted(r.outreach) : 0), 0);
+  const cleanup = sum(conflict);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div className="ws-page-head" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Program gaps</h1>
-        </div>
+    <div className="ov">
+      <PageHead title="Program gaps" sub={barangayName ? `${barangayName} only` : 'All barangays'}>
         <select className="select" style={{ width: 'auto', minWidth: 200 }} aria-label="Filter by barangay" value={barangayCode} onChange={(e) => setBarangayCode(e.target.value)}>
           <option value="">All barangays</option>
           {barangays.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
-        {!officeId && !viewOnly && (
+        {!officeId && access.edit && (
           <button type="button" className="btn btn--ghost btn--lg" onClick={() => setManaging(true)}>
-            <Icon name="sliders" size={16} /> Manage rules
+            <Icon name="sliders" size={18} /> Manage rules
           </button>
         )}
-      </div>
+      </PageHead>
 
       {loadError != null && <LoadError what="program gaps" error={loadError} onRetry={reload} />}
       {loadError == null && !data && <span className="spinner" />}
 
       {data && (
         <>
+          <div className="ov-kpis">
+            <StatTile label="Not yet served" value={waiting.toLocaleString()} action={waiting > 0} foot={`On ${missing.length} ${missing.length === 1 ? 'list' : 'lists'}`} />
+            <StatTile label="Contacted so far" value={reached.toLocaleString()} viz={<Meter value={reached} of={waiting} label="Share contacted" />}
+              foot={waiting ? `${(waiting - reached).toLocaleString()} still to contact` : 'Nobody waiting'} />
+            <StatTile label="Needs cleanup" value={cleanup.toLocaleString()} action={cleanup > 0} foot={`On ${conflict.length} ${conflict.length === 1 ? 'list' : 'lists'}`} />
+            <StatTile label="Active rules" value={active.length.toLocaleString()} foot={data.rules.length > active.length ? `${data.rules.length - active.length} switched off` : 'All switched on'} />
+          </div>
+          <p className="ov-note" style={{ marginTop: -8 }}>A person on two lists is counted on each.</p>
           <GapSection
             title="Not yet served"
             sub={viewOnly ? "Citizens who match a program's conditions but have no record in it, and how many have been contacted so far." : "Citizens who match a program's conditions but have no record in it. Open a list to print it for a barangay and mark who has been contacted."}
@@ -81,7 +94,7 @@ export function ProgramGapsPage({ officeId }: { officeId?: string } = {}) {
         </>
       )}
 
-      {openRule && <GapPeopleModal officeId={officeId} rule={openRule} barangayCode={barangayCode} barangayName={barangayName} onClose={() => { setOpenRule(null); reload(); }} />}
+      {openRule && <GapPeopleModal officeId={officeId} canExport={access.exports} canPrint={access.prints} rule={openRule} barangayCode={barangayCode} barangayName={barangayName} onClose={() => { setOpenRule(null); reload(); }} />}
       {managing && data && <ManageRulesModal rules={data.rules} programs={data.programs} onChanged={reload} onClose={() => setManaging(false)} />}
     </div>
   );
@@ -90,36 +103,42 @@ export function ProgramGapsPage({ officeId }: { officeId?: string } = {}) {
 function GapSection({ title, sub, rules, empty, onOpen }: {
   title: string; sub: string; rules: GapRuleSummary[]; empty: string; onOpen?: (r: GapRuleSummary) => void;
 }) {
+  const id = `gap-${title.replace(/\W+/g, '-').toLowerCase()}`;
   return (
-    <section className="ws-card ws-card--pad ws-stack-y">
-      <div>
-        <h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2>
-        <p className="ws-kpi-sub" style={{ margin: '4px 0 0' }}>{sub}</p>
-      </div>
-      {rules.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>{empty}</p>}
-      <div>
-        {rules.map((r) => (
-          <button key={r.id} type="button" className="ws-gap-row" onClick={() => onOpen?.(r)} disabled={!r.total || !onOpen} style={onOpen ? undefined : { color: 'inherit' }}>
-            {r.targetProgram ? (
-              <OfficeMark name={r.targetProgram.office.name} hue={r.targetProgram.office.accentHue} icon={r.targetProgram.office.icon} />
-            ) : <span />}
-            <span style={{ minWidth: 0 }}>
-              <span className="ws-gap-name">
-                {r.name}
-                {r.usesSampleData && <span className="ws-sample-tag">Sample data</span>}
-              </span>
-              <span className="ws-gap-desc">{r.description ?? describeRule(r)}</span>
-            </span>
-            <span className="ws-gap-count">
-              <strong>{r.total == null ? 'N/A' : r.total === 0 ? 'None' : r.total.toLocaleString()}</strong>
-              {!!r.total && <span>{r.total === 1 ? 'person' : 'people'}</span>}
-              {!!r.total && r.outreach && <span>{contacted(r.outreach).toLocaleString()} contacted</span>}
-            </span>
-            {r.total && onOpen ? <Icon name="chevR" size={16} /> : <span />}
-          </button>
-        ))}
-      </div>
-    </section>
+    <Panel id={id} title={title}>
+      <p className="ov-note" style={{ marginTop: -8 }}>{sub}</p>
+      {rules.length === 0 && <p className="ov-note">{empty}</p>}
+      <ul className="ov-picks">
+        {[...rules].sort((a, b) => (b.total ?? 0) - (a.total ?? 0)).map((r) => {
+          const office = r.targetProgram?.office;
+          const n = r.total ?? 0;
+          return (
+            <li key={r.id}>
+              <button type="button" className="ov-gap-row" onClick={() => onOpen?.(r)} disabled={!r.total || !onOpen}>
+                {office ? (
+                  <span className="ov-bar-tile" role="img" aria-label={office.name} title={office.name} style={{ background: officeColor(office.accentHue, 'acc') }}>
+                    <Icon name={office.icon && ICONS[office.icon] ? office.icon : 'building'} size={20} />
+                  </span>
+                ) : <span />}
+                <span style={{ minWidth: 0 }}>
+                  <span className="ov-gap-name">
+                    {r.name}
+                    {r.usesSampleData && <span className="ws-sample-tag">Sample data</span>}
+                  </span>
+                  <span className="ov-gap-desc">{r.description ?? describeRule(r)}</span>
+                </span>
+                <span className="ov-gap-count">
+                  <strong className={n > 0 ? 'is-action' : undefined}>{r.total == null ? 'N/A' : n === 0 ? 'None' : n.toLocaleString()}</strong>
+                  {n > 0 && !r.outreach && <span>{n === 1 ? 'person' : 'people'}</span>}
+                  {n > 0 && r.outreach && <Meter value={contacted(r.outreach)} of={n} label="Contacted" caption={`${contacted(r.outreach).toLocaleString()} contacted`} />}
+                </span>
+                {n > 0 && onOpen ? <Icon name="chevR" size={18} /> : <span />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
   );
 }
 
@@ -142,8 +161,8 @@ function describeRule(r: Pick<GapRuleSummary, 'kind' | 'minAge' | 'maxAge' | 'se
   return `Citizens ${who.join(', ') || 'in the registry'} who are ${r.kind === 'missing' ? 'not' : 'still'} in ${target}.`;
 }
 
-function GapPeopleModal({ officeId, rule, barangayCode, barangayName, onClose }: {
-  officeId?: string; rule: GapRuleSummary; barangayCode: string; barangayName?: string; onClose: () => void;
+function GapPeopleModal({ officeId, canExport, canPrint, rule, barangayCode, barangayName, onClose }: {
+  officeId?: string; canExport: boolean; canPrint: boolean; rule: GapRuleSummary; barangayCode: string; barangayName?: string; onClose: () => void;
 }) {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Paginated<GapPerson> | null>(null);
@@ -152,7 +171,9 @@ function GapPeopleModal({ officeId, rule, barangayCode, barangayName, onClose }:
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   // Outreach is for people still waiting to be served, not for cleanup lists.
+  // Offices mark it; the DPO and the mayor see the results, read only.
   const tracks = rule.kind === 'missing';
+  const marks = tracks && !!officeId;
   const [show, setShow] = useState<OutreachFilter | ''>('');
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
@@ -209,10 +230,12 @@ function GapPeopleModal({ officeId, rule, barangayCode, barangayName, onClose }:
             </select>
           )}
           <span style={{ flex: 1 }} />
-          <button type="button" className="btn btn--ghost" onClick={() => setPrinting(true)} disabled={!result?.total}>Print list</button>
-          <button type="button" className="btn btn--ghost" onClick={handleExport} disabled={exporting || !result?.total}>
-            <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
-          </button>
+          {canPrint && <button type="button" className="btn btn--ghost" onClick={() => setPrinting(true)} disabled={!result?.total}>Print list</button>}
+          {canExport && (
+            <button type="button" className="btn btn--ghost" onClick={handleExport} disabled={exporting || !result?.total}>
+              <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
+            </button>
+          )}
         </div>
         {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
         {error != null && <LoadError what="this list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
@@ -231,7 +254,8 @@ function GapPeopleModal({ officeId, rule, barangayCode, barangayName, onClose }:
                     <td>{p.sex ?? 'Not on file'}</td>
                     <td>{p.barangay ?? 'No barangay'}</td>
                     {rule.sourcePrograms.length > 0 && <td>{p.sourcePrograms.join(', ')}</td>}
-                    {tracks && (
+                    {tracks && !marks && <td>{p.outreach ? OUTREACH.find(([key]) => key === p.outreach!.status)?.[1] : 'Not yet contacted'}</td>}
+                    {marks && (
                       <td style={{ minWidth: 230 }}>
                         <select className="select" aria-label={`Outreach result for ${p.name}`} value={p.outreach?.status ?? ''} disabled={savingKey === p.personKey}
                           onChange={(e) => mark(p, (e.target.value || null) as OutreachStatus | null, p.outreach?.note ?? null)}>
@@ -361,6 +385,7 @@ function ManageRulesModal({ rules, programs, onChanged, onClose }: {
           </button>
         </div>
         {error && <div className="alert danger"><div className="body">{error}</div></div>}
+        <ReadyRules programs={programs} rules={rules} onAdded={onChanged} />
         <div className="table-scroll">
           <table className="table">
             <thead><tr><th>Rule</th><th>Type</th><th>Active</th><th /></tr></thead>

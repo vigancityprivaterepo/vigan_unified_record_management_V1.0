@@ -26,9 +26,13 @@ describe('printing a certification or ID from a record', () => {
     return { senior, death, birth, person, record, url, print: url(senior.officeId, senior.id, record.id) };
   }
 
-  it('returns what the sheet needs and records who printed it', async () => {
+  it('returns what the sheet needs and records who printed it; offices may not print it', async () => {
     const { print, record, person } = await setup();
-    const staff = await loginAgent(app, 'cswd.demo');
+    const office = await (await loginAgent(app, 'cswd.demo')).post(print).send({ kind: 'certificate' });
+    expect(office.status).toBe(403);
+    expect(office.body.error.code).toBe('EXPORT_DPO_ONLY');
+    expect((await (await loginAgent(app, 'mayor.demo')).post(print).send({ kind: 'certificate' })).status).toBe(403);
+    const staff = await loginAgent(app, 'dpo.demo');
     const res = await staff.post(print).send({ kind: 'certificate' });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
@@ -36,7 +40,7 @@ describe('printing a certification or ID from a record', () => {
       program: { name: 'Senior Citizen', slug: 'senior' },
       person: { lname: 'DOMINGO', fname: 'RAMON', bdate: '1955-01-01', sex: 'M', street: 'PUROK 2', barangay: 'Paoa' },
       record: { id: record.id, sample: true, values: { has_id: true } },
-      printedBy: 'CSWD Demo Staff',
+      printedBy: 'DPO Demo',
     });
     expect(res.body.record.values).not.toHaveProperty('_sample');
     expect(res.body.fields.map((f: { key: string }) => f.key)).toEqual(['has_id']);
@@ -49,13 +53,12 @@ describe('printing a certification or ID from a record', () => {
 
   it('refuses bad input, another office, an archived record and an unlinked record', async () => {
     const { print, record, senior, birth, url } = await setup();
-    const staff = await loginAgent(app, 'cswd.demo');
+    const staff = await loginAgent(app, 'dpo.demo');
     expect((await staff.post(print).send({ kind: 'diploma' })).status).toBe(400);
     expect((await (await loginAgent(app, 'agri.demo')).post(print).send({ kind: 'certificate' })).status).toBe(403);
 
     const unlinked = await prisma.officeRecord.create({ data: { moduleId: birth.id, personKey: null, unresolvedPerson: { lname: 'X', fname: 'Y', bdate: '2026-01-01' }, data: {}, createdBy: actor, updatedBy: actor } });
-    const civil = await loginAgent(app, 'civilreg.demo');
-    const notLinked = await civil.post(url(birth.officeId, birth.id, unlinked.id)).send({ kind: 'certificate' });
+    const notLinked = await staff.post(url(birth.officeId, birth.id, unlinked.id)).send({ kind: 'certificate' });
     expect(notLinked.status).toBe(409);
     expect(notLinked.body.error.code).toBe('NOT_LINKED');
 
@@ -67,9 +70,10 @@ describe('printing a certification or ID from a record', () => {
   it('refuses a person with a death record, except from the Death program itself', async () => {
     const { print, death, person, url } = await setup();
     const dead = await prisma.officeRecord.create({ data: { moduleId: death.id, personKey: person.personKey, data: { place_of_death: 'VIGAN CITY' }, createdBy: actor, updatedBy: actor } });
-    const res = await (await loginAgent(app, 'cswd.demo')).post(print).send({ kind: 'id_card' });
+    const dpo = await loginAgent(app, 'dpo.demo');
+    const res = await dpo.post(print).send({ kind: 'id_card' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('DECEASED');
-    expect((await (await loginAgent(app, 'civilreg.demo')).post(url(death.officeId, death.id, dead.id)).send({ kind: 'certificate' })).status).toBe(200);
+    expect((await dpo.post(url(death.officeId, death.id, dead.id)).send({ kind: 'certificate' })).status).toBe(200);
   });
 });

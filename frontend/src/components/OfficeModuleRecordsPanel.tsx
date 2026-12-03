@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { EditRecordForm } from '@/components/EditRecordForm';
 import { Modal } from '@/components/Modal';
 import { initials } from '@/lib/officeTheme';
-import { IconButton } from '@/components/IconButton';
-import { RecordStatusPill, recordPersonName } from '@/components/RecordStatusPill';
+import { RECORD_STATUS_LABEL, RecordStatusPill, recordPersonName } from '@/components/RecordStatusPill';
 import { RecordsListTable, type RecordColumn } from '@/components/RecordsListTable';
-import { ARCHIVE_ICON, CHECK_CIRCLE_ICON, EDIT_ICON, PRINT_ICON } from '@/lib/actionIcons';
+import { RowMenu } from '@/components/RowMenu';
 import { PrintRecordDialog } from '@/components/PrintRecordDialog';
+import { RecordDetailsDialog } from '@/components/RecordDetailsDialog';
+import { useAccess } from '@/lib/viewOnly';
 import {
   api,
   ApiError,
@@ -19,12 +20,13 @@ import {
 
 type Filter = RecordStatus | 'all' | 'archived';
 
+// "Needs matching" comes first: it is the one with work in it.
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: 'all', label: 'All' },
-  { key: 'linked', label: 'Linked' },
-  { key: 'new', label: 'New citizen' },
-  { key: 'review', label: 'Awaiting review' },
-  { key: 'unlinked', label: 'Not linked' },
+  { key: 'unlinked', label: RECORD_STATUS_LABEL.unlinked },
+  { key: 'linked', label: RECORD_STATUS_LABEL.linked },
+  { key: 'new', label: RECORD_STATUS_LABEL.new },
+  { key: 'review', label: RECORD_STATUS_LABEL.review },
   { key: 'archived', label: 'Archived' },
 ];
 
@@ -40,7 +42,7 @@ function nameFor(r: OfficeRecordListItem): string {
     return `${r.citizen.personLname}, ${r.citizen.personFname}${r.citizen.personMname ? ` ${r.citizen.personMname}` : ''}`;
   }
   if (r.unresolvedPerson) {
-    return `${r.unresolvedPerson.lname}, ${r.unresolvedPerson.fname}${r.unresolvedPerson.mname ? ` ${r.unresolvedPerson.mname}` : ''} (unlinked)`;
+    return `${r.unresolvedPerson.lname}, ${r.unresolvedPerson.fname}${r.unresolvedPerson.mname ? ` ${r.unresolvedPerson.mname}` : ''}`;
   }
   return '--';
 }
@@ -81,6 +83,11 @@ export function OfficeModuleRecordsPanel({
   const [editing, setEditing] = useState<OfficeRecordListItem | null>(null);
   const [printing, setPrinting] = useState<OfficeRecordListItem | null>(null);
   const reloadRef = useRef<() => void>(() => undefined);
+  // The list's reload, kept from the last rendered row, for the details dialog.
+  const listReload = useRef<() => void>(() => undefined);
+  // Certificates and IDs carry personal information: the DPO prints them.
+  const { prints: canPrint } = useAccess();
+  const [opened, setOpened] = useState<string | null>(null);
   const [counts, setCounts] = useState<OfficeRecordList['counts'] | null>(null);
   const [fieldsError, setFieldsError] = useState<string | null>(null);
 
@@ -157,9 +164,16 @@ export function OfficeModuleRecordsPanel({
               <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span className="ws-avatar">{initials(recordPersonName(r))}</span>
                 <span style={{ minWidth: 0 }}>
-                  <span className="cell-name" style={{ display: 'block' }}>{recordPersonName(r)}</span>
+                  {/* The name opens the record's details (not for a registration the admin is still checking). */}
+                  {r.status === 'review' || status === 'archived'
+                    ? <span className="cell-name" style={{ display: 'block' }}>{recordPersonName(r)}</span>
+                    : (
+                      <button type="button" className="cell-name ws-name-link" onClick={() => setOpened(r.id)}>
+                        {recordPersonName(r)}
+                      </button>
+                    )}
                   <span className="mono" style={{ fontSize: 12, color: 'var(--t-muted)' }}>
-                    {r.status === 'review' ? 'Pending review' : `Born ${bdateFor(r)}`}
+                    {bdateFor(r) === '--' ? 'No birthdate' : `Born ${bdateFor(r)}`}
                   </span>
                 </span>
               </span>
@@ -204,7 +218,7 @@ export function OfficeModuleRecordsPanel({
       ),
     },
     ...(officeModule.collectPersonInfo
-      ? [{ header: 'Registry status', render: (r) => <RecordStatusPill record={r} /> } satisfies RecordColumn<OfficeRecordListItem>]
+      ? [{ header: 'Status', render: (r) => <RecordStatusPill record={r} /> } satisfies RecordColumn<OfficeRecordListItem>]
       : []),
   ];
 
@@ -251,27 +265,48 @@ export function OfficeModuleRecordsPanel({
             readOnly
               ? undefined
               : (r, reload) => {
+                  listReload.current = reload;
                   if (status === 'archived') {
-                    return <IconButton label="Restore" icon={CHECK_CIRCLE_ICON} onClick={() => handleRestore(r, reload)} />;
+                    return <button type="button" className="btn btn--ghost ws-row-btn" onClick={() => handleRestore(r, reload)}>Restore</button>;
                   }
-                  if (r.status === 'review') return null;
+                  if (r.status === 'review') return <span className="ws-row-note">The admin decides</span>;
+                  // The common action has its name on the row; the rest are under More.
                   return (
-                    <span style={{ display: 'inline-flex', gap: 4 }}>
-                      {/* A certification or ID needs a citizen in the registry to certify. */}
-                      {r.citizen && <IconButton label="Print certificate or ID" icon={PRINT_ICON} onClick={() => setPrinting(r)} />}
-                      <IconButton
-                        label="Edit"
-                        icon={EDIT_ICON}
+                    <span className="ws-row-actions">
+                      <button
+                        type="button"
+                        className="btn btn--ghost ws-row-btn"
+                        aria-label={`Edit ${nameFor(r)}`}
                         onClick={() => {
                           reloadRef.current = reload;
                           setEditing(r);
                         }}
-                      />
-                      <IconButton label="Archive" icon={ARCHIVE_ICON} danger onClick={() => handleArchive(r, reload)} />
+                      >
+                        Edit
+                      </button>
+                      <RowMenu items={[
+                        // A certification or ID needs a citizen in the registry to certify.
+                        ...(r.citizen && canPrint ? [{ label: 'Print certificate or ID', onSelect: () => setPrinting(r) }] : []),
+                        { label: 'Archive', danger: true, onSelect: () => handleArchive(r, reload) },
+                      ]} />
                     </span>
                   );
                 }
           }
+        />
+      )}
+      {opened && fields && (
+        <RecordDetailsDialog
+          officeId={officeId}
+          officeModule={officeModule}
+          fields={fields}
+          recordId={opened}
+          readOnly={readOnly}
+          onClose={() => setOpened(null)}
+          onEdit={(r) => { setOpened(null); reloadRef.current = listReload.current; setEditing(r); }}
+          onPrint={(r) => { setOpened(null); setPrinting(r); }}
+          onArchive={(r) => { setOpened(null); void handleArchive(r, () => listReload.current()); }}
+          onChanged={() => listReload.current()}
         />
       )}
       {printing && fields && (

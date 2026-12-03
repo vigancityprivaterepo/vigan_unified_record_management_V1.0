@@ -20,7 +20,9 @@
 //
 // `create` and `reset-password` print a one-time generated password to
 // stdout -- it is never stored in plaintext, only its bcrypt hash. Roles:
-// admin, office_staff (StaffRole enum in schema.prisma) -- every office,
+// admin, office_staff, viewer, dpo, mayor (StaffRole enum in schema.prisma).
+// dpo and mayor accounts can be managed only here, never from the web app
+// (they see all personal information). Every office,
 // CSWD/Agriculture/Civil Registry included, is office_staff now; which
 // office an account belongs to is set separately via office_id, which this
 // script doesn't manage (use the admin web UI's Offices/Staff Accounts
@@ -29,7 +31,7 @@ import { Client } from 'pg';
 import { env } from '../src/env';
 import { generatePassword, hashPassword } from '../src/lib/staffAccountCredentials';
 
-const VALID_ROLES = ['admin', 'office_staff', 'viewer'];
+const VALID_ROLES = ['admin', 'office_staff', 'viewer', 'dpo', 'mayor'];
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);

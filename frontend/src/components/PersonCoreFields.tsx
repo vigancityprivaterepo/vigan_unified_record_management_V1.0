@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type PersonCore } from '@/lib/api';
+import { invalidProps, type FieldErrors } from '@/lib/fieldErrors';
 
 // Last/first/middle name and birthdate are always collected -- every
 // module's intake, no matter which office -- since resolvePerson() needs
@@ -12,11 +13,15 @@ export function PersonCoreFields({
   value,
   onChange,
   show,
+  errors,
 }: {
   value: PersonCore;
   onChange: (patch: Partial<PersonCore>) => void;
   show?: { sex?: boolean; civilStatus?: boolean; street?: boolean; barangay?: boolean };
+  // Answers the server rejected, shown under their fields.
+  errors?: FieldErrors;
 }) {
+  const msg = (k: string) => errors?.[k] ? <span className="field-error" id={`${k}-error`}>{errors[k]}</span> : null;
   const [barangays, setBarangays] = useState<Array<{ code: string; name: string }>>([]);
   const [barangayError, setBarangayError] = useState(false);
 
@@ -41,35 +46,38 @@ export function PersonCoreFields({
           Last name
         </label>
         <input
-          id="lname"
+          id="lname" {...invalidProps(errors, 'lname', 'lname')}
           className="input"
           required
           value={value.lname}
           onChange={(e) => onChange({ lname: e.target.value })}
         />
+          {msg('lname')}
       </div>
       <div className="field">
         <label className="field-label" htmlFor="fname">
           First name
         </label>
         <input
-          id="fname"
+          id="fname" {...invalidProps(errors, 'fname', 'fname')}
           className="input"
           required
           value={value.fname}
           onChange={(e) => onChange({ fname: e.target.value })}
         />
+          {msg('fname')}
       </div>
       <div className="field">
         <label className="field-label" htmlFor="mname">
           Middle name
         </label>
         <input
-          id="mname"
+          id="mname" {...invalidProps(errors, 'mname', 'mname')}
           className="input"
           value={value.mname ?? ''}
           onChange={(e) => onChange({ mname: e.target.value })}
         />
+          {msg('mname')}
       </div>
 
       <div className="field">
@@ -77,26 +85,28 @@ export function PersonCoreFields({
           Birthdate
         </label>
         <input
-          id="bdate"
+          id="bdate" {...invalidProps(errors, 'bdate', 'bdate')}
           type="date"
           className="input"
           required
           value={value.bdate}
           onChange={(e) => onChange({ bdate: e.target.value })}
         />
+          {msg('bdate')}
       </div>
       {showSex && (
         <div className="field">
           <label className="field-label" htmlFor="sex">
             Sex
           </label>
-          <select id="sex" className="select" value={value.sex ?? ''} onChange={(e) => onChange({ sex: e.target.value })}>
+          <select id="sex" {...invalidProps(errors, 'sex', 'sex')} className="select" value={value.sex ?? ''} onChange={(e) => onChange({ sex: e.target.value })}>
             <option value="" disabled>
               Select
             </option>
             <option value="M">Male</option>
             <option value="F">Female</option>
           </select>
+          {msg('sex')}
         </div>
       )}
       {showCivilStatus && (
@@ -105,11 +115,12 @@ export function PersonCoreFields({
             Civil status
           </label>
           <input
-            id="civilStatus"
+            id="civilStatus" {...invalidProps(errors, 'civilStatus', 'civilStatus')}
             className="input"
             value={value.civilStatus ?? ''}
             onChange={(e) => onChange({ civilStatus: e.target.value })}
           />
+          {msg('civilStatus')}
         </div>
       )}
 
@@ -119,11 +130,12 @@ export function PersonCoreFields({
             Street
           </label>
           <input
-            id="street"
+            id="street" {...invalidProps(errors, 'street', 'street')}
             className="input"
             value={value.street ?? ''}
             onChange={(e) => onChange({ street: e.target.value })}
           />
+          {msg('street')}
         </div>
       )}
       {showBarangay && (
@@ -132,7 +144,7 @@ export function PersonCoreFields({
             Barangay
           </label>
           <select
-            id="brgyCode"
+            id="brgyCode" {...invalidProps(errors, 'brgyCode', 'brgyCode')}
             className="select"
             value={value.brgyCode ?? ''}
             onChange={(e) => onChange({ brgyCode: e.target.value })}
@@ -146,6 +158,7 @@ export function PersonCoreFields({
               </option>
             ))}
           </select>
+          {msg('brgyCode')}
           {barangayError && <span className="field-error">Couldn't load the barangay list. Reload the page to try again.</span>}
         </div>
       )}

@@ -19,7 +19,7 @@ export function DuplicateMatchingPage() {
   );
 }
 
-function ThresholdSettingsSection() {
+export function ThresholdSettingsSection() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [threshold, setThreshold] = useState('');
   const [toleranceDays, setToleranceDays] = useState('');

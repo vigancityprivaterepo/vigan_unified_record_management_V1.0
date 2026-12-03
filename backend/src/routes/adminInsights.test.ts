@@ -119,7 +119,7 @@ describe('/admin/insights', () => {
       const seniorOnly = await seedCitizen({ personLname: 'Bucket', personFname: 'NoMatch' });
       await seedRecord(senior.id, seniorOnly.personKey);
 
-      const agent = await loginAgent(app, 'admin.demo');
+      const agent = await loginAgent(app, 'dpo.demo');
       const bucket = [senior.id, farmer.id].sort().join(',');
       const res = await agent.get('/admin/insights/citizens').query({ bucket });
 
@@ -213,7 +213,7 @@ describe('/admin/insights', () => {
 
       const child = await seedCitizen({ personLname: 'Household', personFname: 'Child', personParentKey: head.personKey });
 
-      const agent = await loginAgent(app, 'admin.demo');
+      const agent = await loginAgent(app, 'dpo.demo');
       const res = await agent.get(`/admin/households/${head.personKey}`);
 
       expect(res.status).toBe(200);

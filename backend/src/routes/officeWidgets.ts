@@ -5,6 +5,8 @@ import { insertAuditLog } from '../lib/auditLog';
 import { sendError } from '../lib/errors';
 import { getPrismaForRole } from '../lib/prismaByRole';
 import { requireOfficeAccess } from '../middleware/auth';
+import type { WidgetFilters } from '../services/dashboardWidgets';
+import { activeAccessShares } from '../services/dataShares';
 import {
   dashboardToggleSchema,
   sampleModuleIds,
@@ -19,7 +21,10 @@ import { exploreHistory, exploreProfile, exploreRecords, exploreRecordsCsv, labe
 // Office staff's own charts, so each office can tell its own data story.
 // Same recipe/validation as admin's visualizations (adminDashboardWidgets.ts),
 // scoped to one office:
-//  - sources may only be this office's programs;
+//  - sources may only be this office's programs, or programs another office
+//    shared with it through the DPO (access mode) while the access lasts.
+//    A shared program counts only inside the approved barangay, counts 0
+//    once the access ends, and the names behind such a chart stay closed;
 //  - a chart this office creates is owned by it (dashboard_widget.office_id)
 //    and only this office (or admin) can edit/delete it;
 //  - staff also see admin's city-wide charts built purely from their office's
@@ -79,10 +84,15 @@ async function parseOfficePayload(client: PrismaClient, req: Request, res: Respo
     sendError(res, 400, 'VALIDATION_ERROR', 'Invalid chart', parsed.error.flatten());
     return null;
   }
-  const mods = await officeModuleIds(client, req.params.officeId!);
-  if (!parsed.data.sourceModuleIds.every((id) => mods.has(id))) {
-    sendError(res, 403, 'FORBIDDEN', "Charts can only use your own office's programs", {
-      sourceModuleIds: ["Pick programs from your own office"],
+  const [mods, shared] = await Promise.all([
+    officeModuleIds(client, req.params.officeId!),
+    activeAccessShares(client, req.params.officeId!),
+  ]);
+  // "Also in" counts membership of another program: same rule as sources.
+  const alsoIn = parsed.data.filterAlsoInModuleId;
+  if (!parsed.data.sourceModuleIds.every((id) => mods.has(id) || shared.has(id)) || (alsoIn && !mods.has(alsoIn) && !shared.has(alsoIn))) {
+    sendError(res, 403, 'FORBIDDEN', "Charts can only use your own office's programs and programs shared with you", {
+      sourceModuleIds: ['Pick programs from your own office, or ones the DPO shared with you'],
     });
     return null;
   }
@@ -113,6 +123,7 @@ officeWidgetsRouter.post(
         filterMonth: p.data.filterMonth,
         filterFieldKey: p.data.filterFieldKey,
         filterFieldValue: p.data.filterFieldValue,
+        filterAlsoInModuleId: p.data.filterAlsoInModuleId,
         sources: { create: p.sourceModuleIds.map((moduleId) => ({ moduleId })) },
       },
       select: WIDGET_SELECT,
@@ -151,6 +162,7 @@ officeWidgetsRouter.patch(
           filterMonth: p.data.filterMonth ?? null,
           filterFieldKey: p.data.filterFieldKey ?? null,
           filterFieldValue: p.data.filterFieldValue ?? null,
+          filterAlsoInModuleId: p.data.filterAlsoInModuleId ?? null,
           sources: { create: p.sourceModuleIds.map((moduleId) => ({ moduleId })) },
         },
         select: WIDGET_SELECT,
@@ -223,16 +235,35 @@ officeWidgetsRouter.get(
       sendError(res, 404, 'NOT_FOUND', 'No such chart for this office');
       return;
     }
-    res.json(await widgetData(client, req.params.id!));
+    const [mods, shared] = await Promise.all([officeModuleIds(client, officeId), activeAccessShares(client, officeId)]);
+    res.json(await widgetData(client, req.params.id!, (moduleId, filters) => scopeFor(moduleId, filters, mods, shared)));
   }),
 );
+
+// What this office may count of one source program: its own in full; a
+// shared one only inside the share's barangay; anything else nothing.
+function scopeFor(moduleId: string, filters: WidgetFilters, mods: Set<string>, shared: Map<string, string | null>): WidgetFilters | null {
+  if (mods.has(moduleId)) return filters;
+  if (!shared.has(moduleId)) return null;
+  const barangay = shared.get(moduleId);
+  if (!barangay) return filters;
+  if (filters.barangayCode && filters.barangayCode !== barangay) return null;
+  return { ...filters, barangayCode: barangay };
+}
 
 // What is behind a chart this office may see: records, history, data profile.
 async function visibleChart(client: PrismaClient, req: Request, res: Response): Promise<string | null> {
   const officeId = req.params.officeId!;
   const w = await client.dashboardWidget.findUnique({ where: { id: req.params.id }, select: { officeId: true, sources: { select: { moduleId: true } } } });
-  if (!w || !visibleTo(w, officeId, await officeModuleIds(client, officeId))) {
+  const mods = await officeModuleIds(client, officeId);
+  if (!w || !visibleTo(w, officeId, mods)) {
     sendError(res, 404, 'NOT_FOUND', 'No such chart for this office');
+    return null;
+  }
+  // Another office's program in the chart: its counts are shared, the people
+  // behind them are not (open them through Data sharing instead).
+  if (w.sources.some((s) => !mods.has(s.moduleId))) {
+    sendError(res, 403, 'SHARED_SOURCE', 'This chart uses a program shared by another office. Its counts can be shown, but not the people behind them. Open the shared records under Data sharing.');
     return null;
   }
   return req.params.id!;

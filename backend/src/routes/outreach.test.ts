@@ -58,10 +58,14 @@ describe('outreach on a "not yet served" list', () => {
     expect(rule).toMatchObject({ total: 3, outreach: { reached: 1, declined: 0, not_found: 0, moved: 1 } });
     expect(summary.body.rules.find((r: { id: string }) => r.id === cleanupId).outreach).toBeNull();
 
-    const print = await staff.get(`${base()}/print`).query({ outreach: 'todo' });
+    // Offices do not print lists of people; the DPO does.
+    expect((await staff.get(`${base()}/print`)).status).toBe(403);
+    const print = await (await loginAgent(app, 'dpo.demo')).get(`/admin/program-gaps/${ruleId}/print`).query({ outreach: 'todo' });
     expect(print.body).toMatchObject({ truncated: false });
     expect(print.body.items).toHaveLength(1);
-    const csv = await staff.get(`${base()}/people.csv`);
+    // Offices print but do not download files of people; the DPO exports.
+    expect((await staff.get(`${base()}/people.csv`)).status).toBe(403);
+    const csv = await (await loginAgent(app, 'dpo.demo')).get(`/admin/program-gaps/${ruleId}/people.csv`);
     expect(csv.text).toContain('Reached, will come in');
     expect(csv.text).toContain('Coming Monday');
   });
@@ -92,8 +96,10 @@ describe('outreach on a "not yet served" list', () => {
     expect((await other.put(`${base()}/people/${a.personKey}/outreach`).send({ status: 'reached' })).status).toBe(403);
     expect((await other.put(`/offices/${agriId}/program-gaps/${ruleId}/people/${a.personKey}/outreach`).send({ status: 'reached' })).status).toBe(404);
 
+    // Outreach is office work: the administrator no longer sees the names.
     const admin = await loginAgent(app, 'admin.demo');
-    expect((await admin.put(`/admin/program-gaps/${ruleId}/people/${a.personKey}/outreach`).send({ status: 'reached' })).status).toBe(200);
+    expect((await admin.put(`/admin/program-gaps/${ruleId}/people/${a.personKey}/outreach`).send({ status: 'reached' })).status).toBe(403);
+    expect((await staff.put(`${base()}/people/${a.personKey}/outreach`).send({ status: 'reached' })).status).toBe(200);
     const logged = await prisma.auditLog.findMany({ where: { tableName: 'outreach_contact' } });
     expect(logged).toHaveLength(1);
     expect(logged[0]!.changedFields).toMatchObject({ ruleId, status: 'reached', personKeys: [a.personKey] });

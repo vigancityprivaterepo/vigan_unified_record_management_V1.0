@@ -5,6 +5,9 @@ import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
 import { Modal } from '@/components/Modal';
 import { Pagination } from '@/components/Pagination';
+import { Meter, PageHead, Panel, StatTile } from '@/components/overview/Panel';
+import { useAccess } from '@/lib/viewOnly';
+import '@/styles/overview.css';
 import { api, ApiError, type DisasterBarangay, type DisasterCategory, type OfficeFormField, type ReliefEvent, type ReliefFilter, type Paginated, type VulnerablePerson } from '@/lib/api';
 
 // Disaster lists for CDRRMO: residents who may need help to evacuate, per
@@ -26,6 +29,7 @@ type Scope = { code: string | null; name: string };
 
 // officeId set = the office that runs Evacuees (CDRRMO), whole city.
 export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
+  const access = useAccess();
   const [data, setData] = useState<{ totals: DisasterBarangay; barangays: DisasterBarangay[]; usesSampleData: boolean; reliefEvents: ReliefEvent[] } | null>(null);
   // A relief event picked here adds "received relief" counts and filters.
   const [event, setEvent] = useState('');
@@ -64,14 +68,14 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
 
   const t = data?.totals;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div className="ws-page-head" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Disaster lists</h1>        </div>
-        <button type="button" className="btn btn--ghost btn--lg" onClick={exportAll} disabled={exporting || !t?.people}>
-          <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export all (CSV)'}
-        </button>
-      </div>
+    <div className="ov">
+      <PageHead title="Disaster lists" sub={eventLabel ? `Relief event: ${eventLabel}` : 'Residents who may need help to evacuate'}>
+        {access.exports && (
+          <button type="button" className="ov-btn" onClick={exportAll} disabled={exporting || !t?.people}>
+            <Icon name="download" size={18} /> {exporting ? 'Exporting...' : 'Export all (CSV)'}
+          </button>
+        )}
+      </PageHead>
       {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
       {error != null && <LoadError what="the disaster lists" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
       {error == null && !data && <span className="spinner" />}
@@ -79,7 +83,7 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
       {data && t && (
         <>
           {data.usesSampleData && <p className="ws-note">Some of these programs contain sample data, so the counts below are not real yet.</p>}
-          <div className="dl-event">
+          <div className="ov-panel dl-event" style={{ padding: '16px 24px' }}>
             <label className="field-label" htmlFor="dl-event" style={{ margin: 0 }}>Relief event</label>
             {newEvent === null ? (
               <select id="dl-event" className="select" value={event} onChange={(e) => (e.target.value === '__new' ? setNewEvent('') : setEvent(e.target.value))}>
@@ -107,43 +111,34 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
                   : 'Choose an event to see which of these households have not received relief yet.'}
             </span>
           </div>
-          <div className="ws-kpis">
-            <div className="ws-card ws-kpi">
-              <span className="ws-kpi-label">Residents who may need help</span>
-              <span className="ws-kpi-value">{t.people.toLocaleString()}</span>
-              <span className="ws-kpi-sub">in {t.households.toLocaleString()} households</span>
-            </div>
-            <div className="ws-card ws-kpi">
-              <span className="ws-kpi-label">In an evacuation center now</span>
-              <span className="ws-kpi-value">{t.evacuatedNow.toLocaleString()}</span>
-              <span className="ws-kpi-sub">not yet marked as returned home</span>
-            </div>
+          <div className="ov-kpis">
+            <StatTile label="Residents who may need help" value={t.people.toLocaleString()} foot={`In ${t.households.toLocaleString()} households`} />
+            <StatTile label="In an evacuation center now" value={t.evacuatedNow.toLocaleString()} action={t.evacuatedNow > 0} foot="Not yet marked as home" />
             {event && (
-              <div className="ws-card ws-kpi">
-                <span className="ws-kpi-label">Not yet reached by this relief</span>
-                <span className="ws-kpi-value">{(t.households - t.reliefHouseholds).toLocaleString()}</span>
-                <span className="ws-kpi-sub">of {t.households.toLocaleString()} households ({(t.people - t.reliefPeople).toLocaleString()} people)</span>
-              </div>
+              <StatTile label="Households without relief" value={(t.households - t.reliefHouseholds).toLocaleString()} action={t.households - t.reliefHouseholds > 0}
+                viz={<Meter value={t.reliefHouseholds} of={t.households} label="Households reached" />}
+                foot={`${t.reliefHouseholds.toLocaleString()} of ${t.households.toLocaleString()} reached`} />
             )}
-            <div className="ws-card ws-kpi" style={{ gridColumn: 'span 2' }}>
-              <span className="ws-kpi-label">By need (a person can have more than one)</span>
-              <div className="dl-needs">
+            <div className="ov-panel ov-kpi" style={{ gridTemplateColumns: 'minmax(0, 1fr)', gridColumn: event ? undefined : 'span 2' }}>
+              <span className="ov-kpi-label">By need</span>
+              <ul className="ov-mini">
                 {NEEDS.map((n) => (
-                  <span key={n.key}><strong>{t[n.key].toLocaleString()}</strong> {n.plural}</span>
+                  <li key={n.key}>
+                    <span>{n.plural}</span>
+                    <span className="ov-track" aria-hidden="true"><span style={{ width: `${(t[n.key] / Math.max(1, ...NEEDS.map((x) => t[x.key]))) * 100}%` }} /></span>
+                    <strong>{t[n.key].toLocaleString()}</strong>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           </div>
+          <p className="ov-note" style={{ marginTop: -8 }}>A person can have more than one need.</p>
 
-          <section className="ws-card ws-card--pad ws-stack-y">
-            <div className="ws-section-head">
-              <div className="grow">
-                <h2 style={{ margin: 0, fontSize: 18 }}>By barangay</h2>
-                <p className="ws-kpi-sub" style={{ margin: '4px 0 0' }}>Barangays with the most residents who may need help come first. Barangays with none are not listed.</p>
-              </div>
-              <button type="button" className="btn btn--ghost" onClick={() => setScope({ code: null, name: 'All barangays' })} disabled={!t.people}>View everyone</button>
-            </div>
-            {data.barangays.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>No residents in the registry match these needs yet.</p>}
+          <Panel id="dl-brgy" title="By barangay" aside={
+            access.names ? <button type="button" className="btn btn--ghost" onClick={() => setScope({ code: null, name: 'All barangays' })} disabled={!t.people}>View everyone</button> : undefined
+          }>
+            <p className="ov-note" style={{ marginTop: -8 }}>Most residents who may need help first. Barangays with none are not listed.</p>
+            {data.barangays.length === 0 && <p className="ov-note">No residents in the registry match these needs yet.</p>}
             {data.barangays.length > 0 && (
               <div className="table-scroll">
                 <table className="table">
@@ -164,10 +159,10 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
                           <td>{b.households}</td>
                           {NEEDS.map((n) => <td key={n.key}>{b[n.key] || ''}</td>)}
                           <td>{b.evacuatedNow || ''}</td>
-                          {event && <td><strong>{b.households - b.reliefHouseholds}</strong> of {b.households}</td>}
+                          {event && <td><strong style={b.households - b.reliefHouseholds > 0 ? { color: 'var(--ov-act)' } : undefined}>{b.households - b.reliefHouseholds}</strong> of {b.households}</td>}
                           <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                            <button type="button" className="btn btn--ghost" onClick={() => setScope(s)}>View</button>{' '}
-                            {b.code && <button type="button" className="btn btn--ghost" onClick={() => setPrinting(s)} aria-label={`Print list for ${s.name}`}>Print</button>}
+                            {access.names && <button type="button" className="btn btn--ghost" onClick={() => setScope(s)}>View</button>}{' '}
+                            {access.prints && b.code && <button type="button" className="btn btn--ghost" onClick={() => setPrinting(s)} aria-label={`Print list for ${s.name}`}>Print</button>}
                           </td>
                         </tr>
                       );
@@ -176,18 +171,18 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
                 </table>
               </div>
             )}
-          </section>
+          </Panel>
         </>
       )}
 
-      {scope && <PeopleModal officeId={officeId} event={event || undefined} eventLabel={eventLabel} reliefForm={reliefForm} onReliefSaved={() => setAttempt((n) => n + 1)} scope={scope} onPrint={() => setPrinting(scope)} onClose={() => setScope(null)} />}
+      {scope && <PeopleModal canExport={access.exports} canPrint={access.prints} officeId={officeId} event={event || undefined} eventLabel={eventLabel} reliefForm={reliefForm} onReliefSaved={() => setAttempt((n) => n + 1)} scope={scope} onPrint={() => setPrinting(scope)} onClose={() => setScope(null)} />}
       {printing?.code && <PrintSheet officeId={officeId} event={event || undefined} eventLabel={eventLabel} scope={printing as Scope & { code: string }} onDone={() => setPrinting(null)} />}
     </div>
   );
 }
 
-function PeopleModal({ officeId, event, eventLabel, reliefForm, onReliefSaved, scope, onPrint, onClose }: {
-  officeId?: string; event?: string; eventLabel?: string; scope: Scope; onPrint: () => void; onClose: () => void;
+function PeopleModal({ canExport, canPrint, officeId, event, eventLabel, reliefForm, onReliefSaved, scope, onPrint, onClose }: {
+  canExport: boolean; canPrint: boolean; officeId?: string; event?: string; eventLabel?: string; scope: Scope; onPrint: () => void; onClose: () => void;
   reliefForm?: { moduleId: string; name: string; fields: OfficeFormField[] } | null; onReliefSaved?: () => void;
 }) {
   const [marking, setMarking] = useState<VulnerablePerson | null>(null);
@@ -238,8 +233,8 @@ function PeopleModal({ officeId, event, eventLabel, reliefForm, onReliefSaved, s
             </select>
           )}
           <span style={{ flex: 1 }} />
-          <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={!result?.total}><Icon name="download" size={16} /> Export CSV</button>
-          {scope.code && <button type="button" className="btn btn--primary" onClick={onPrint}>Print list</button>}
+          {canExport && <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={!result?.total}><Icon name="download" size={16} /> Export CSV</button>}
+          {canPrint && scope.code && <button type="button" className="btn btn--primary" onClick={onPrint}>Print list</button>}
         </div>
         {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
         {error != null && <LoadError what="this list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}

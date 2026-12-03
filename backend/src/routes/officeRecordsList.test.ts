@@ -64,13 +64,19 @@ describe('office records list statuses + CSV exports', () => {
     expect((await agent.get(`${base}/export.csv`)).status).toBe(403);
   });
 
-  it('exports module records as CSV and audit-logs the export', async () => {
+  it('exports module records as CSV for the DPO only, and audit-logs the export', async () => {
     const officeModule = await seedCswdModule();
     const citizen = await prisma.citizen.create({ data: { personLname: '=cmd', personFname: 'Ana', personBdate: new Date('1990-01-01') } });
     await prisma.officeRecord.create({ data: { moduleId: officeModule.id, personKey: citizen.personKey, data: {}, createdBy: actorUserId } });
+    const url = `/offices/${officeModule.officeId}/modules/${officeModule.id}/records/export.csv`;
 
-    const agent = await loginAgent(app, 'cswd.demo');
-    const res = await agent.get(`/offices/${officeModule.officeId}/modules/${officeModule.id}/records/export.csv`);
+    // The office itself may not download it (owner decision 2026-10-20).
+    const own = await (await loginAgent(app, 'cswd.demo')).get(url);
+    expect(own.status).toBe(403);
+    expect(own.body.error.code).toBe('EXPORT_DPO_ONLY');
+
+    const agent = await loginAgent(app, 'dpo.demo');
+    const res = await agent.get(url);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.text).toContain("'=cmd,Ana");
@@ -79,12 +85,14 @@ describe('office records list statuses + CSV exports', () => {
     expect(log?.changedFields).toMatchObject({ event: 'export_csv', moduleId: officeModule.id, rowCount: 1 });
   });
 
-  it('masterlist export: admin 200, office_staff 403, anonymous 401', async () => {
+  it('masterlist export: DPO 200; admin, mayor and office_staff 403; anonymous 401', async () => {
     await prisma.citizen.create({ data: { personLname: 'Master', personFname: 'List', personBdate: new Date('1960-01-01') } });
-    const admin = await loginAgent(app, 'admin.demo');
-    const res = await admin.get('/admin/citizens/export.csv');
+    const dpo = await loginAgent(app, 'dpo.demo');
+    const res = await dpo.get('/admin/citizens/export.csv');
     expect(res.status).toBe(200);
     expect(res.text).toContain('Master,List');
+    expect((await (await loginAgent(app, 'admin.demo')).get('/admin/citizens/export.csv')).status).toBe(403);
+    expect((await (await loginAgent(app, 'mayor.demo')).get('/admin/citizens/export.csv')).status).toBe(403);
     expect((await (await loginAgent(app, 'cswd.demo')).get('/admin/citizens/export.csv')).status).toBe(403);
     expect((await request(app).get('/admin/citizens/export.csv')).status).toBe(401);
   });

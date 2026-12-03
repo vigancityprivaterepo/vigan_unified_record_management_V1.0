@@ -14,7 +14,7 @@ import { useVisualizationFormData } from '@/hooks/useVisualizationFormData';
 import { ApiError, type DashboardWidget, type Office, type OfficeModule } from '@/lib/api';
 import { adminWidgetApi, officeWidgetApi } from '@/lib/widgetApi';
 import { officeAppearance } from '@/lib/officeTheme';
-import { useViewOnly } from '@/lib/viewOnly';
+import { useAccess, useViewOnly } from '@/lib/viewOnly';
 
 const DIMENSION_LABEL: Record<string, string> = {
   barangay: 'barangay',
@@ -34,10 +34,11 @@ const CHART_LABEL: Record<DashboardWidget['chartType'], string> = {
 // "Senior citizens · by barangay · bar"
 function describe(w: DashboardWidget): string {
   const dims = w.groupBy.map((d) => (d.startsWith('field:') ? d.slice(6).replace(/_/g, ' ') : DIMENSION_LABEL[d] ?? d));
-  const filters = [w.filterBarangayName, w.filterSex, w.filterMonth, w.filterFieldValue].filter(Boolean);
+  const filters = [w.filterBarangayName, w.filterSex, w.filterMonth, w.filterFieldValue, w.filterAlsoInModuleName && `also in ${w.filterAlsoInModuleName}`].filter(Boolean);
+  const measured = w.measures.length === 1 && w.measures[0]!.id === 'count' ? null : w.measures.map((m) => m.label.toLowerCase()).join(' and ');
   return [
     w.sourceModules.map((m) => m.name).join(', '),
-    w.measure?.startsWith('sum:') ? `total of ${w.measure.slice(4).replace(/_/g, ' ')}` : w.measure === 'people' ? 'people' : null,
+    measured,
     dims.length ? `by ${dims.join(' and ')}` : null,
     filters.length ? `only ${filters.join(', ')}` : null,
     CHART_LABEL[w.chartType],
@@ -81,6 +82,7 @@ export function VisualizationBoard({
   const { offices, modulesByOffice, barangays } = useVisualizationFormData(officeScope);
   // A view-only account opens charts and their history, nothing more.
   const viewOnly = useViewOnly();
+  const { names } = useAccess();
   const canEdit = (w: DashboardWidget) => !viewOnly && (officeScope ? w.editable === true : true);
   const ownerName = (w: DashboardWidget) => (w.officeId ? offices.find((o) => o.id === w.officeId)?.name : undefined);
   const [officeFilter, setOfficeFilter] = useState<string>(lockedOffice ?? initialOffice ?? 'all');
@@ -260,13 +262,13 @@ export function VisualizationBoard({
       )}
 
       {opened && (
-        <Modal title={opened.title} eyebrow={officesOf(opened).map(shortName).join(' · ')} wide onClose={() => open(null)}>
+        <Modal title={opened.title} eyebrow={officesOf(opened).map(shortName).join(' · ')} full onClose={() => open(null)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ fontSize: 14, color: 'var(--t-muted)' }}>
               {describe(opened)}
               {opened.hasSampleData && <span className="ws-sample-tag">Sample data, not real records</span>}
             </div>
-            <WidgetCard widget={opened} loadData={wapi.data} selected={pickedLabel} onSelect={(l) => setPickedLabel((cur) => (cur === l ? null : l))} />
+            <WidgetCard widget={opened} loadData={wapi.data} tall selected={pickedLabel} onSelect={(l) => setPickedLabel((cur) => (cur === l ? null : l))} />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {toggleButton(opened)}
               <span style={{ flex: 1 }} />
@@ -288,7 +290,7 @@ export function VisualizationBoard({
                 </>
               )}
             </div>
-            <ChartExplorer key={opened.id} widget={opened} base={wapi.chartBase(opened.id)} label={pickedLabel} onClear={() => setPickedLabel(null)} withRecords={!viewOnly} />
+            <ChartExplorer key={opened.id} widget={opened} base={wapi.chartBase(opened.id)} label={pickedLabel} onClear={() => setPickedLabel(null)} withRecords={names} />
           </div>
         </Modal>
       )}
@@ -329,6 +331,7 @@ export function VisualizationBoard({
               filterBarangayCode: editingWidget.filterBarangayCode ?? undefined,
               filterSex: editingWidget.filterSex ?? undefined,
               filterMonth: editingWidget.filterMonth ?? undefined,
+              filterAlsoInModuleId: editingWidget.filterAlsoInModuleId ?? undefined,
             }}
             onSubmit={handleUpdate}
           />

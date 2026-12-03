@@ -1,10 +1,12 @@
 import type { OfficeRecordListItem, RecordStatus } from '@/lib/api';
 
+// Plain words for where a record stands against the city registry
+// (owner, 2026-10-21): what happened, or what still needs doing.
 export const RECORD_STATUS_LABEL: Record<RecordStatus, string> = {
-  linked: 'Linked to registry',
-  new: 'New citizen added',
-  review: 'Awaiting administrator review',
-  unlinked: 'Not linked',
+  linked: 'Matched to a resident',
+  new: 'New resident',
+  review: 'Admin checking',
+  unlinked: 'Needs matching',
 };
 
 const PILL_CLASS: Record<RecordStatus, string> = {

@@ -1,5 +1,6 @@
 import { Checkbox } from '@/components/Checkbox';
 import type { OfficeFormField } from '@/lib/api';
+import { invalidProps, type FieldErrors } from '@/lib/fieldErrors';
 
 export type FieldValue = string | boolean | string[];
 export type FieldValues = Record<string, FieldValue>;
@@ -50,14 +51,18 @@ export function DynamicExtraFields({
   onChange,
   fileValues,
   onFileChange,
+  errors,
 }: {
   fields: OfficeFormField[];
   values: FieldValues;
   onChange: (key: string, value: FieldValue) => void;
   fileValues?: FileValues;
   onFileChange?: (key: string, file: File | undefined) => void;
+  // Answers the server rejected, shown under their fields.
+  errors?: FieldErrors;
 }) {
   if (fields.length === 0) return null;
+  const bad = (field: OfficeFormField) => invalidProps(errors, field.key, field.id);
 
   function toggleMultiselect(field: OfficeFormField, option: string, checked: boolean) {
     const current = Array.isArray(values[field.key]) ? (values[field.key] as string[]) : [];
@@ -90,6 +95,7 @@ export function DynamicExtraFields({
               {field.fieldType === 'SELECT' ? (
                 <select
                   id={field.id}
+                  {...bad(field)}
                   className="select"
                   required={field.isRequired}
                   value={(values[field.key] as string) ?? ''}
@@ -118,6 +124,7 @@ export function DynamicExtraFields({
               ) : field.fieldType === 'TEXTAREA' ? (
                 <textarea
                   id={field.id}
+                  {...bad(field)}
                   className="input"
                   rows={3}
                   required={field.isRequired}
@@ -127,6 +134,7 @@ export function DynamicExtraFields({
               ) : field.fieldType === 'FILE' ? (
                 <input
                   id={field.id}
+                  {...bad(field)}
                   className="input"
                   type="file"
                   accept="application/pdf,image/jpeg,image/png"
@@ -136,6 +144,7 @@ export function DynamicExtraFields({
               ) : (
                 <input
                   id={field.id}
+                  {...bad(field)}
                   className="input"
                   type={
                     field.fieldType === 'NUMBER'
@@ -157,6 +166,7 @@ export function DynamicExtraFields({
               )}
             </>
           )}
+          {errors?.[field.key] && <span className="field-error" id={`${field.id}-error`}>{errors[field.key]}</span>}
         </div>
       ))}
     </div>

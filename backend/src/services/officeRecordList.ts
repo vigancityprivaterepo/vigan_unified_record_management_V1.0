@@ -75,6 +75,12 @@ function toItem(r: RecordRow): RecordListItem {
   };
 }
 
+// One record as the list shows it (the record's details).
+export async function getModuleRecord(client: PrismaClient, moduleId: string, recordId: string): Promise<(RecordListItem & { isArchived: boolean; personKey: string | null }) | null> {
+  const r = await client.officeRecord.findFirst({ where: { id: recordId, moduleId }, select: { ...RECORD_SELECT, isArchived: true } });
+  return r ? { ...toItem(r), isArchived: r.isArchived, personKey: r.personKey } : null;
+}
+
 function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }

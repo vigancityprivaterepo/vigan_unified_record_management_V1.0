@@ -21,7 +21,10 @@ function targetsFor(module: OfficeModule, fields: OfficeFormField[]): Target[] {
     core('lname', 'Last name', true, ['last name', 'surname', 'lastname', 'lname', 'family name', 'apelyido']);
     core('fname', 'First name', true, ['first name', 'given name', 'firstname', 'fname', 'pangalan']);
     core('mname', 'Middle name', false, ['middle name', 'middlename', 'mname', 'mi', 'middle initial']);
-    core('bdate', 'Birthdate', true, ['birthdate', 'birth date', 'date of birth', 'dob', 'birthday', 'bdate', 'kaarawan'], 'YYYY-MM-DD or month/day/year');
+    // Optional where a record may stand without a registry link: rows without
+    // one are saved as "Not linked" and linked by hand later.
+    core('bdate', 'Birthdate', module.requiresCitizenLink, ['birthdate', 'birth date', 'date of birth', 'dob', 'birthday', 'bdate', 'kaarawan'],
+      module.requiresCitizenLink ? 'YYYY-MM-DD or month/day/year' : 'YYYY-MM-DD or month/day/year; rows without one are saved as Not linked');
     if (module.collectSex) core('sex', 'Sex', false, ['sex', 'gender', 'kasarian'], 'M or F');
     if (module.collectCivilStatus) core('civilStatus', 'Civil status', false, ['civil status', 'civilstatus']);
     if (module.collectStreet) core('street', 'Street', false, ['street', 'address', 'purok', 'sitio', 'street address']);
