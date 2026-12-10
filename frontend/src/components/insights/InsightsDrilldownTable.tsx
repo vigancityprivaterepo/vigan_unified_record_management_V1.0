@@ -12,8 +12,8 @@ export function InsightsDrilldownTable({
   }
 
   return (
-    <div className="table-scroll">
-      <table className="table">
+    <div className="table-responsive">
+      <table className="table table-hover">
         <thead>
           <tr>
             <th>Name</th>

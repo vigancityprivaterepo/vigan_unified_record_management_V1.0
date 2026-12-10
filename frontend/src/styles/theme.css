@@ -1,0 +1,234 @@
+/* ============================================================
+   AdminLTE 3 integration (loads last, see main.tsx).
+   AdminLTE's CSS (vendor/adminlte) gives the layout and components; its
+   jQuery scripts are not used: React toggles the same body classes
+   (sidebar-collapse, sidebar-open, dark-mode). This file covers what
+   AdminLTE does not: SVG icons where AdminLTE expects icon fonts, the
+   app's own content inside cards and alerts, and a few layout fixes.
+   ============================================================ */
+
+body { font-family: var(--font-body); }
+.mono, code, kbd { font-family: var(--font-mono); }
+.eyebrow { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--t-muted); }
+.content-wrapper > .content { padding-bottom: 1rem; }
+.tabular, td, .small-box h3, .info-box-number { font-variant-numeric: tabular-nums; }
+
+/* ---------- Top navbar ---------- */
+.main-header .nav-link { display: inline-flex; align-items: center; gap: 6px; }
+.main-header .nav-link svg { flex: none; }
+.main-header .navbar-search { width: min(380px, 34vw); }
+.main-header .navbar-search .ws-search { width: 100%; }
+.main-header .navbar-badge { font-size: 0.6rem; font-weight: 300; padding: 2px 4px; position: absolute; right: 5px; top: 9px; }
+@media (max-width: 767.98px) { .main-header .navbar-search { display: none; } .main-header .nav-text { display: none; } }
+
+/* ---------- Sidebar ---------- */
+.brand-link { display: flex; align-items: center; gap: 0; }
+.brand-link .brand-image { float: none; margin: 0 0.75rem 0 0.8rem; max-height: 33px; width: auto; background: #fff; }
+.brand-link .brand-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sub { display: block; font-size: 0.75rem; opacity: 0.7; line-height: 1.1; }
+.user-panel .image { display: flex; align-items: center; }
+.user-panel .avatar {
+  display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  background: #007bff; color: #fff; font-size: 0.85rem; font-weight: 700;
+}
+.user-panel .info { min-width: 0; }
+.user-panel .info small { display: block; color: #c2c7d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-panel .info a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-sidebar .nav-link { cursor: pointer; }
+.nav-sidebar .nav-link > svg.nav-icon { display: inline-block; width: 1.6rem; height: 1.05rem; margin-left: 0.05rem; margin-right: 0.2rem; vertical-align: -0.15em; }
+.nav-sidebar .nav-link > p { white-space: normal; }
+.nav-sidebar .nav-link > p > .right { top: 0.7rem; }
+.sidebar-collapse .main-sidebar:not(:hover) .nav-sidebar .nav-link > p > .right { display: none; }
+.sidebar .form-inline .form-control-sidebar { color: #fff; }
+.sidebar-mini.sidebar-collapse .main-sidebar:not(:hover) .user-panel .info small,
+.sidebar-mini.sidebar-collapse .main-sidebar:not(:hover) .brand-sub { display: none; }
+
+/* ---------- Content header ---------- */
+.content-header h1 { font-size: 1.8rem; }
+.content-header .breadcrumb { background: transparent; margin-bottom: 0; padding: 0.4rem 0 0; }
+.content-header .breadcrumb-item.active { color: #6c757d; }
+.dark-mode .content-header .breadcrumb-item.active { color: #adb5bd; }
+
+/* Pages carry their own title for when they open alone; inside the layout
+   the content header already shows it, so a header holding only the title
+   is hidden and a header with actions keeps the actions. */
+.content-wrapper .hero:not(:has(.hero-actions, .hero-sub)) { display: none; }
+.content-wrapper .ws-page-head:not(:has(> :not(.grow))):not(:has(> .grow > :not(h1))) { display: none; }
+.content-wrapper .ws-page-head > .grow > h1:only-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.content-wrapper .ws-page-head { border-bottom: 0; padding-bottom: 0; margin-bottom: 1rem; }
+
+/* ---------- Cards ---------- */
+.card-header:has(> .card-title-wrap) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.card-header:has(> .card-title-wrap)::after { content: none; }
+.card-title-wrap { min-width: 0; }
+.card-title-wrap .card-title { float: none; }
+.card-desc { margin: 2px 0 0; font-size: 0.875rem; color: var(--t-muted); }
+.card > .card-header + .table-responsive > .table,
+.card > .table-responsive > .table { margin-bottom: 0; }
+.card.card-body > .table-responsive > .table { margin-bottom: 0; }
+
+/* ---------- Alerts: the app's icon + text layout ---------- */
+.alert { display: flex; align-items: flex-start; gap: 10px; }
+.alert .ico { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; }
+.alert .ico svg { width: 18px; height: 18px; }
+.alert .body { flex: 1; min-width: 0; }
+.alert .title { display: block; font-weight: 700; }
+.alert > .btn { flex: none; }
+.alert-light.border { color: var(--t-base); background: var(--bg-card); }
+
+/* ---------- Forms ---------- */
+.form-grid > .form-group, .form-grid .form-group { margin-bottom: 0; }
+.form-group { display: flex; flex-direction: column; min-width: 0; }
+.form-group > label, .field-label { margin-bottom: 0.35rem; font-weight: 700; }
+.field-label .req { color: #dc3545; }
+.form-control[aria-invalid="true"] { border-color: #dc3545; }
+textarea.form-control { min-height: 96px; }
+.form-actions .spacer { flex: 1; }
+
+/* ---------- Buttons with SVG icons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn > svg { flex: none; }
+.btn-default { background-color: #f8f9fa; border-color: #ddd; color: #444; }
+.btn-default:hover { background-color: #e9ecef; color: #2b2b2b; }
+.dark-mode .btn-default { background-color: #3a4047; border-color: #6c757d; color: #fff; }
+.dark-mode .btn-default:hover { background-color: #454d55; }
+.btn-tool svg { width: 16px; height: 16px; }
+
+/* ---------- Spinners stand where content will appear ---------- */
+.spinner-border { display: inline-block; }
+
+/* ---------- Small boxes and info boxes with SVG icons ---------- */
+.small-box { overflow: hidden; }
+.small-box > .icon > svg {
+  position: absolute; top: 15px; right: 15px; width: 70px; height: 70px;
+  color: rgba(0, 0, 0, 0.15); transition: transform 0.3s linear;
+}
+.small-box:hover > .icon > svg { transform: scale(1.1); }
+.small-box > .inner p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 70px; }
+.small-box .small-box-footer { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; border: 0; cursor: pointer; }
+button.small-box-footer { background: rgba(0, 0, 0, 0.1); color: rgba(255, 255, 255, 0.8); }
+button.small-box-footer:hover { background: rgba(0, 0, 0, 0.15); color: #fff; }
+.small-box.bg-warning button.small-box-footer { color: rgba(0, 0, 0, 0.6); }
+.info-box .info-box-icon > svg { width: 30px; height: 30px; }
+@media (prefers-reduced-motion: reduce) { .small-box > .icon > svg, .small-box:hover > .icon > svg { transition: none; transform: none; } }
+
+/* ---------- Modals (React-driven Bootstrap markup, components/Modal.tsx) ---------- */
+.modal.d-block { overflow-x: hidden; overflow-y: auto; }
+.modal-header .eyebrow { margin-bottom: 2px; }
+.modal-header .modal-title { line-height: 1.3; }
+.modal-full { max-width: calc(100vw - 32px); margin: 16px auto; }
+.modal-full .modal-content { min-height: calc(100vh - 32px); }
+@media (max-width: 575.98px) { .modal-full { max-width: 100vw; margin: 0; } .modal-full .modal-content { min-height: 100vh; border-radius: 0; } }
+
+/* ---------- Tables ---------- */
+.table thead th { border-bottom-width: 1px; font-weight: 600; }
+.table .cell-name { font-weight: 600; }
+.table .cell-date { white-space: nowrap; color: var(--t-muted); }
+
+/* ---------- Footer ---------- */
+.main-footer { font-size: 0.875rem; }
+
+/* Navbar user menu */
+.nav-avatar { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #007bff; color: #fff; font-size: 0.7rem; font-weight: 700; }
+.main-header .dropdown-menu .dropdown-item { display: flex; align-items: center; gap: 8px; }
+.main-header .dropdown-item-text { min-width: 220px; }
+
+/* Sidebar items with a count: room for the badge on the right. */
+.nav-sidebar .nav-link { display: flex; align-items: center; }
+.nav-sidebar .nav-link > p { flex: 1; min-width: 0; }
+.nav-sidebar .nav-link > p:has(> .right) { padding-right: 2.6rem; }
+
+/* The app's own panels take the AdminLTE card look: no outline, a soft
+   shadow, the small Bootstrap radius. */
+.kpi-card, .md-card, .md-person, .of-folders, .of-main, .ov-panel, .ws-match {
+  border: 0; border-radius: 0.25rem; box-shadow: var(--shadow-card); background: var(--bg-card);
+}
+/* Page headers that repeat the content header's title keep only their buttons. */
+.content-wrapper .of-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.content-wrapper .of-head { justify-content: flex-end; }
+
+/* Login (pages/LoginPage.tsx), AdminLTE login-page. */
+.login-page { min-height: 100vh; height: auto; padding: 24px 12px; }
+.login-box { width: 380px; max-width: 100%; }
+.login-logo { margin-bottom: 0.75rem; }
+.login-seal-img { width: 84px; height: 84px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-card); }
+.login-box .card-header .h1 { font-size: 1.9rem; margin: 0; }
+.login-box .login-box-msg { padding: 0 0 15px; }
+.login-reveal { cursor: pointer; }
+
+/* Mayor's page title repeats the content header. */
+.content-wrapper .md-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The DPO's bell sits in the navbar as a plain icon link. */
+.main-header .nb-btn.btn { border: 0; background: transparent; box-shadow: none; color: rgba(0, 0, 0, 0.5); height: 2.5rem; padding: 0.5rem 1rem; }
+.main-header .nb-btn.btn:hover { color: rgba(0, 0, 0, 0.7); }
+.dark-mode .main-header .nb-btn.btn { color: rgba(255, 255, 255, 0.75); }
+
+/* Bootstrap cards stack their children; these app cards lay theirs in a row. */
+.card.ws-stepper, .card.ws-ws-card { flex-direction: row; }
+.dark-mode .login-page { background-color: #454d55; }
+
+/* ---------- Dashboard v3 widgets ---------- */
+.lte-change { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
+.lte-legend { font-size: .875rem; margin-top: .5rem; }
+.lte-square { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; }
+.lte-card-link { font-size: .875rem; margin-right: .5rem; }
+.lte-avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,123,255,.12); color: #007bff; margin-right: .4rem; }
+.table-valign-middle td, .table-valign-middle th { vertical-align: middle; }
+.info-box .info-box-icon { color: #fff; }
+.info-box .bg-warning.info-box-icon { color: #1f2d3d; }
+.info-box .progress { height: 2px; margin: 5px 0; }
+.info-box-text { white-space: normal; }
+
+/* Online Store Overview style list */
+.lte-overview { display: flex; flex-direction: column; }
+.lte-overview-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: .75rem 0; background: none; border: 0; border-bottom: 1px solid rgba(0,0,0,.125); color: inherit; text-align: left; }
+.lte-overview-row:last-child { border-bottom: 0; }
+button.lte-overview-row:hover:not(:disabled) { background: rgba(0,0,0,.03); }
+.lte-overview-icon { font-size: 1.75rem; display: inline-flex; }
+.lte-overview-icon svg { width: 34px; height: 34px; }
+.lte-overview-right { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.dark-mode .lte-overview-row { border-color: #56606a; }
+
+/* Card bodies hosting the old overview sections */
+.ov-card .card-body.ov-sec { padding: 1rem 1.25rem; }
+.card.ov-head, .card.ov-kpi { padding: 1rem 1.25rem; }
+
+/* Chart.js style tooltip */
+.ws-chart-tip { background: rgba(0,0,0,.8); color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; box-shadow: none; min-width: 120px; }
+.ws-chart-tip-label { color: #fff; font-weight: 700; }
+.ws-chart-tip-name, .ws-chart-tip-value { color: #fff; }
+.ws-chart-tip-dot { border-radius: 0; border: 1px solid #fff; }
+
+/* Control sidebar (layout options) */
+.control-sidebar { overflow-y: auto; }
+.control-sidebar-content { padding: 1rem; font-size: .9rem; }
+.control-sidebar-content h6 { margin: 1rem 0 .5rem; font-weight: 700; }
+.control-sidebar-content .custom-control { margin-bottom: .25rem; }
+.lte-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.lte-swatch { width: 40px; height: 20px; border-radius: 3px; border: 1px solid rgba(255,255,255,.2); cursor: pointer; padding: 0; }
+.lte-swatch[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* Even rows: cards and info boxes side by side take the row's full height. */
+.content .row > [class*="col"] > .card:only-child,
+.content .row > [class*="col"] > .info-box:only-child { height: calc(100% - 1rem); }
+.info-box { min-height: 90px; }
+.info-box .info-box-icon { align-self: stretch; }
+.info-box .info-box-content { justify-content: center; }
+.info-box .info-box-number { font-size: 1.15rem; margin-top: 0; }
+.info-box .progress-description { font-size: .875rem; margin-top: 2px; }
+.info-box .progress { margin: 4px 0 2px; }
+
+/* Program column: icon and name centred on one line. */
+.lte-program { display: flex; align-items: center; gap: .5rem; }
+.lte-program .lte-avatar { margin-right: 0; flex: none; }
+
+/* Overview list rows: same height, figure block vertically centred. */
+.lte-overview-row { min-height: 72px; }
+.lte-overview-right { line-height: 1.35; }
+
+/* Old overview panels now sit on Bootstrap .card (a column flexbox): give
+   them back their own row and grid layouts, or their contents centre. */
+.card.ov-head { flex-direction: row; }
+.card.ov-kpi { display: grid; }
+/* Page filters: Bootstrap labels carry a bottom margin that pushes them out of line. */
+.ws-page-head label, .ws-section-head label { margin-bottom: 0; }

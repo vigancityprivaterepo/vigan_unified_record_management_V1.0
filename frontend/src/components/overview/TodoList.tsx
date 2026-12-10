@@ -35,23 +35,27 @@ export function TodoList({ items, access, onNavigate }: {
   // a viewer opens Program gaps only (counts).
   const canOpen = (tab: AdminTab) => !!onNavigate && (
     tab === 'queue' ? access.edit : tab === 'privacy' ? access.names : access.names || access.edit || tab === 'gaps');
+  // AdminLTE Dashboard v3 "Online Store Overview": an icon on the left, the
+  // figure and what it counts on the right, one rule between rows.
   return (
-    <ol className="ov-todo">
-      {items.map((i, n) => {
+    <div className="lte-overview">
+      {items.map((i) => {
         const isDone = i.count === 0;
         const enabled = !isDone && canOpen(i.tab);
         return (
-          <li key={i.key}>
-            <button type="button" className={`ov-todo-row${isDone ? ' is-done' : ''}`} disabled={!enabled} onClick={() => onNavigate?.(i.tab)}>
-              <span className="ov-todo-rank">{String(n + 1).padStart(2, '0')}.</span>
-              <span className="ov-todo-tile" aria-hidden="true"><Icon name={isDone ? 'check' : i.icon} size={20} /></span>
-              <span className="ov-todo-what">{i.what}<span>{isDone ? 'Done' : i.detail}</span></span>
-              <span className="ov-todo-count">{i.count.toLocaleString()}<small>{i.unit}</small></span>
-              <span className="ov-todo-go" aria-hidden="true">{enabled && <Icon name="chevR" size={18} />}</span>
-            </button>
-          </li>
+          <button key={i.key} type="button" className="lte-overview-row" disabled={!enabled} onClick={() => onNavigate?.(i.tab)}>
+            <span className={`lte-overview-icon ${isDone ? 'text-success' : 'text-danger'}`} aria-hidden="true"><Icon name={isDone ? 'check' : i.icon} size={26} /></span>
+            <span className="d-flex flex-column text-right">
+              <span className="font-weight-bold">
+                {!isDone && <Icon name="arrowUp" size={13} strokeWidth={2.4} className="text-danger mr-1" />}
+                {i.count.toLocaleString()} <small className="text-muted font-weight-normal">{i.unit}</small>
+              </span>
+              <span className="text-muted text-uppercase small">{i.what}</span>
+              <span className="text-muted small">{isDone ? 'Done' : i.detail}</span>
+            </span>
+          </button>
         );
       })}
-    </ol>
+    </div>
   );
 }

@@ -52,18 +52,18 @@ function AccessReportView() {
     <>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <label className="field-label" htmlFor="pv-month" style={{ margin: 0 }}>Month</label>
-        <input id="pv-month" className="input" type="month" style={{ width: 'auto' }} value={month} max={new Date().toISOString().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <input id="pv-month" className="form-control" type="month" style={{ width: 'auto' }} value={month} max={new Date().toISOString().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
       </div>
       {error != null && <LoadError what="the access report" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !report && <span className="spinner" />}
+      {error == null && !report && <span className="spinner-border text-primary" />}
       {report && (
         <>
-          <section className="ws-card ws-card--pad ws-stack-y">
+          <section className="card card-body ws-stack-y">
             <h2 style={{ margin: 0, fontSize: 18 }}>Who accessed citizens&apos; data</h2>
             {report.people.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>No access recorded this month.</p>}
             {report.people.length > 0 && (
-              <div className="table-scroll">
-                <table className="table">
+              <div className="table-responsive">
+                <table className="table table-hover">
                   <thead><tr><th>Account</th><th>Office</th><th>Views</th><th>Exports and prints</th><th>Rows exported</th></tr></thead>
                   <tbody>
                     {report.people.map((p) => (
@@ -80,12 +80,12 @@ function AccessReportView() {
               </div>
             )}
           </section>
-          <section className="ws-card ws-card--pad ws-stack-y">
+          <section className="card card-body ws-stack-y">
             <h2 style={{ margin: 0, fontSize: 18 }}>Exports and printed lists</h2>
             {report.exports.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>No exports this month.</p>}
             {report.exports.length > 0 && (
-              <div className="table-scroll">
-                <table className="table">
+              <div className="table-responsive">
+                <table className="table table-hover">
                   <thead><tr><th>When</th><th>Account</th><th>Office</th><th>What</th><th>Rows</th></tr></thead>
                   <tbody>
                     {report.exports.map((e) => (
@@ -126,22 +126,22 @@ function DataRequestsView() {
   const reload = () => setAttempt((n) => n + 1);
 
   return (
-    <section className="ws-card ws-card--pad ws-stack-y">
+    <section className="card card-body ws-stack-y">
       <div className="ws-section-head">
         <div className="grow">
           <h2 style={{ margin: 0, fontSize: 18 }}>Data requests</h2>
           <p className="ws-kpi-sub" style={{ margin: '4px 0 0' }}>Citizens asking to see, correct or delete their data, or objecting to its use. Record each one and how it was answered.</p>
         </div>
-        <select className="select" style={{ width: 'auto' }} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as DataRequest['status'] | '')}>
+        <select className="form-control" style={{ width: 'auto' }} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as DataRequest['status'] | '')}>
           <option value="open">Open</option>
           <option value="done">Done</option>
           <option value="declined">Declined</option>
           <option value="">All</option>
         </select>
-        {canAct && <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Record a request</button>}
+        {canAct && <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Record a request</button>}
       </div>
       {error != null && <LoadError what="data requests" error={error} onRetry={reload} />}
-      {error == null && !rows && <span className="spinner" />}
+      {error == null && !rows && <span className="spinner-border text-primary" />}
       {rows && rows.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>No {status ? STATUS_LABEL[status].toLowerCase() : ''} requests.</p>}
       {rows && rows.length > 0 && <RequestTable rows={rows} onOpen={setEditing} />}
       {adding && (
@@ -162,8 +162,8 @@ export function RequestTable({ rows, onOpen }: { rows: DataRequest[]; onOpen: (r
   // The DPO answers requests; the mayor reads them.
   const canAct = useAccess().privacy;
   return (
-    <div className="table-scroll">
-      <table className="table">
+    <div className="table-responsive">
+      <table className="table table-hover">
         <thead><tr><th>Received</th><th>From</th><th>Request</th><th>Status</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -180,7 +180,7 @@ export function RequestTable({ rows, onOpen }: { rows: DataRequest[]; onOpen: (r
               <td style={{ whiteSpace: 'nowrap' }}>
                 {r.status === 'open' ? `Open, ${daysSince(r.receivedOn)} days` : `${STATUS_LABEL[r.status]} ${r.closedOn ?? ''}`}
               </td>
-              <td>{canAct && <button type="button" className="btn btn--ghost" onClick={() => onOpen(r)}>Update</button>}</td>
+              <td>{canAct && <button type="button" className="btn btn-default" onClick={() => onOpen(r)}>Update</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -217,32 +217,32 @@ export function DataRequestForm({ person, onSaved, onCancel }: {
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {person && <p className="ws-note">For the registry record of <strong>{person.name}</strong>.</p>}
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="dr-name">Requested by</label>
-        <input id="dr-name" className="input" value={requesterName} onChange={(e) => setRequesterName(e.target.value)} required minLength={2} maxLength={200} autoFocus />
+        <input id="dr-name" className="form-control" value={requesterName} onChange={(e) => setRequesterName(e.target.value)} required minLength={2} maxLength={200} autoFocus />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="dr-contact">Contact (optional)</label>
-        <input id="dr-contact" className="input" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={200} placeholder="Phone, email or address" />
+        <input id="dr-contact" className="form-control" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={200} placeholder="Phone, email or address" />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="dr-kind">What they asked for</label>
-        <select id="dr-kind" className="select" value={kind} onChange={(e) => setKind(e.target.value as DataRequestKind)}>
+        <select id="dr-kind" className="form-control" value={kind} onChange={(e) => setKind(e.target.value as DataRequestKind)}>
           {(Object.keys(KIND_LABEL) as DataRequestKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="dr-details">Details (optional)</label>
-        <textarea id="dr-details" className="textarea" rows={3} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
+        <textarea id="dr-details" className="form-control" rows={3} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="dr-received">Received on</label>
-        <input id="dr-received" className="input" type="date" value={receivedOn} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setReceivedOn(e.target.value)} required />
+        <input id="dr-received" className="form-control" type="date" value={receivedOn} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setReceivedOn(e.target.value)} required />
       </div>
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? 'Saving...' : 'Save request'}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save request'}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
@@ -274,28 +274,28 @@ export function DataRequestUpdate({ request, onSaved, onCancel }: { request: Dat
       <p style={{ margin: 0, color: 'var(--t-muted)' }}>
         Received {request.receivedOn}{request.contact ? ` · ${request.contact}` : ''}{request.details ? ` · ${request.details}` : ''}
       </p>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="du-status">Status</label>
-        <select id="du-status" className="select" value={status} onChange={(e) => setStatus(e.target.value as DataRequest['status'])}>
+        <select id="du-status" className="form-control" value={status} onChange={(e) => setStatus(e.target.value as DataRequest['status'])}>
           <option value="open">Open</option>
           <option value="done">Done</option>
           <option value="declined">Declined</option>
         </select>
       </div>
       {status !== 'open' && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="du-closed">Answered on</label>
-          <input id="du-closed" className="input" type="date" value={closedOn} min={request.receivedOn} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setClosedOn(e.target.value)} required />
+          <input id="du-closed" className="form-control" type="date" value={closedOn} min={request.receivedOn} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setClosedOn(e.target.value)} required />
         </div>
       )}
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="du-response">What was done (or why it was declined)</label>
-        <textarea id="du-response" className="textarea" rows={3} maxLength={2000} value={response} onChange={(e) => setResponse(e.target.value)} required={status === 'declined'} />
+        <textarea id="du-response" className="form-control" rows={3} maxLength={2000} value={response} onChange={(e) => setResponse(e.target.value)} required={status === 'declined'} />
       </div>
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
@@ -324,16 +324,16 @@ export function CitizenPrivacySection({ personKey, name }: { personKey: string; 
   const reload = () => setAttempt((n) => n + 1);
 
   return (
-    <div className="ws-card ws-card--pad ws-stack-y">
+    <div className="card card-body ws-stack-y">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Privacy</h2>
-        {canAct && <button type="button" className="btn btn--ghost" onClick={() => setAdding(true)}>Record a data request</button>}
-        <button type="button" className="btn btn--ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {canAct && <button type="button" className="btn btn-default" onClick={() => setAdding(true)}>Record a data request</button>}
+        <button type="button" className="btn btn-default" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? 'Hide access history' : 'Who viewed or changed this record'}
         </button>
       </div>
       {open && error != null && <LoadError what="the access history" error={error} onRetry={reload} />}
-      {open && error == null && !entries && <span className="spinner" />}
+      {open && error == null && !entries && <span className="spinner-border text-primary" />}
       {open && requests && requests.length > 0 && <RequestTable rows={requests} onOpen={setEditing} />}
       {open && entries && (
         <>

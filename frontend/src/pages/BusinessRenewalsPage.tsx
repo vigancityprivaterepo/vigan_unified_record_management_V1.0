@@ -32,7 +32,7 @@ export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
     <div className="ov">
       <PageHead title="Business renewals" sub={s ? `Permit year ${s.year} · ${s.total.toLocaleString()} businesses on record` : undefined} />
       {error != null && <LoadError what="business renewals" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !s && <span className="spinner" />}
+      {error == null && !s && <span className="spinner-border text-primary" />}
 
       {s && (
         <>
@@ -52,19 +52,19 @@ export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
           </div>
 
           {access.names && <Panel id="br-list" title="Businesses" aside={
-            <span className="muted">
+            <span className="text-muted">
               {[yearLabel(filters.lastYear) === 'Any year' ? null : `Last permit: ${yearLabel(filters.lastYear)}`, filters.barangay, filters.line, filters.statusCode ? `BPLS status code ${filters.statusCode}` : null, filters.q ? `"${filters.q}"` : null].filter(Boolean).join(' · ') || 'All businesses'}
             </span>
           }>
             <div className="ov-sec-head">
-              <select className="select" style={{ width: 'auto' }} aria-label="Last permit year" value={filters.lastYear === undefined ? '' : String(filters.lastYear)}
+              <select className="form-control" style={{ width: 'auto' }} aria-label="Last permit year" value={filters.lastYear === undefined ? '' : String(filters.lastYear)}
                 onChange={(e) => set({ lastYear: e.target.value === '' ? undefined : e.target.value === 'none' ? 'none' : Number(e.target.value) })}>
                 <option value="">Any last permit year</option>
                 {s.byYear.map((y) => (
                   <option key={y.year ?? 'none'} value={y.year ?? 'none'}>{y.year ?? 'No permit year'} ({y.count.toLocaleString()})</option>
                 ))}
               </select>
-              <select className="select" style={{ width: 'auto' }} aria-label="BPLS status code" value={filters.statusCode ?? ''} onChange={(e) => set({ statusCode: e.target.value || undefined })}>
+              <select className="form-control" style={{ width: 'auto' }} aria-label="BPLS status code" value={filters.statusCode ?? ''} onChange={(e) => set({ statusCode: e.target.value || undefined })}>
                 <option value="">Any status code</option>
                 {s.byStatusCode.filter((c) => c.code).map((c) => <option key={c.code} value={c.code!}>Code {c.code} ({c.count.toLocaleString()})</option>)}
               </select>
@@ -73,7 +73,7 @@ export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Business, trade name or TAN" aria-label="Search businesses" />
               </form>
               {(filters.barangay || filters.line || filters.statusCode || filters.q) && (
-                <button type="button" className="btn btn--ghost" onClick={() => { setSearch(''); set({ barangay: undefined, line: undefined, statusCode: undefined, q: undefined }); }}>Clear filters</button>
+                <button type="button" className="btn btn-default" onClick={() => { setSearch(''); set({ barangay: undefined, line: undefined, statusCode: undefined, q: undefined }); }}>Clear filters</button>
               )}
             </div>
             <BusinessTable officeId={officeId} filters={filters} canExport={access.exports} />
@@ -90,7 +90,7 @@ export function BusinessRenewalsPage({ officeId }: { officeId?: string } = {}) {
 function TopList({ id, title, rows, onPick }: { id: string; title: string; rows: Array<{ name: string | null; count: number }>; onPick: (name: string) => void }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
-    <Panel id={id} title={title} aside={<span className="muted">Choose one to list them</span>}>
+    <Panel id={id} title={title} aside={<span className="text-muted">Choose one to list them</span>}>
       {rows.length === 0 && <p className="ov-note">None.</p>}
       <ul className="ov-picks">
         {rows.map((r) => (
@@ -143,18 +143,18 @@ function BusinessTable({ officeId, filters, canExport }: { officeId?: string; fi
         <strong>{result ? `${result.total.toLocaleString()} ${result.total === 1 ? 'business' : 'businesses'}` : ''}</strong>
         <span style={{ flex: 1 }} />
         {canExport && (
-          <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={exporting || !result?.total}>
+          <button type="button" className="btn btn-default" onClick={exportCsv} disabled={exporting || !result?.total}>
             <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
           </button>
         )}
       </div>
-      {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
+      {exportError && <div className="alert alert-danger"><div className="body">{exportError}</div></div>}
       {error != null && <LoadError what="the business list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !result && <span className="spinner" />}
+      {error == null && !result && <span className="spinner-border text-primary" />}
       {result && result.total === 0 && <p className="ov-note">No businesses match these filters.</p>}
       {result && result.total > 0 && (
-        <div className="table-scroll">
-          <table className="table">
+        <div className="table-responsive">
+          <table className="table table-hover">
             <thead>
               <tr><th>Business</th><th>Line of business</th><th>Barangay</th><th>Last permit</th><th>Valid until</th><th>TAN</th><th>Code</th></tr>
             </thead>
@@ -163,7 +163,7 @@ function BusinessTable({ officeId, filters, canExport }: { officeId?: string; fi
                 <tr key={b.recordId}>
                   <td>
                     <div style={{ fontWeight: 600 }}>{b.businessName ?? 'No name on record'}</div>
-                    {b.tradeName && b.tradeName !== b.businessName && <div className="muted">{b.tradeName}</div>}
+                    {b.tradeName && b.tradeName !== b.businessName && <div className="text-muted">{b.tradeName}</div>}
                   </td>
                   <td>{b.line ?? ''}</td>
                   <td>{b.barangay ?? 'Not recorded'}</td>

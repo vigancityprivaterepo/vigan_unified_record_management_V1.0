@@ -164,8 +164,8 @@ export function ImportRecordsDialog({ officeId, module, onClose, onImported }: {
             return <li key={label} className={i === at ? 'is-on' : i < at ? 'is-done' : ''}>{i < at && <Icon name="check" size={13} strokeWidth={2.6} />}{label}</li>;
           })}
         </ol>
-        {loadError && <div className="alert danger"><div className="body">{loadError}</div></div>}
-        {!fields && !loadError && <span className="spinner" />}
+        {loadError && <div className="alert alert-danger"><div className="body">{loadError}</div></div>}
+        {!fields && !loadError && <span className="spinner-border text-primary" />}
 
         {fields && step === 'file' && (
           <>
@@ -178,9 +178,9 @@ export function ImportRecordsDialog({ officeId, module, onClose, onImported }: {
               <span><strong>Choose a CSV file</strong></span>
               <input type="file" accept=".csv,text/csv" onChange={(e) => pickFile(e.target.files?.[0])} />
             </label>
-            {fileError && <div className="alert danger"><div className="body">{fileError}</div></div>}
+            {fileError && <div className="alert alert-danger"><div className="body">{fileError}</div></div>}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn--ghost" onClick={downloadTemplate}>Download a blank template</button>
+              <button type="button" className="btn btn-default" onClick={downloadTemplate}>Download a blank template</button>
               <span className="ws-kpi-sub">with this program&apos;s columns: {targets.map((t) => t.label).join(', ')}</span>
             </div>
             {fileFields.length > 0 && (
@@ -192,8 +192,8 @@ export function ImportRecordsDialog({ officeId, module, onClose, onImported }: {
         {fields && step === 'map' && file && (
           <>
             <p style={{ margin: 0 }}><strong>{file.name}</strong>: {file.rows.length.toLocaleString()} rows. Match each item to a column in your file. Columns were matched by name where possible; check them.</p>
-            <div className="table-scroll">
-              <table className="table">
+            <div className="table-responsive">
+              <table className="table table-hover">
                 <thead><tr><th>Form item</th><th>Column in your file</th><th>First row</th></tr></thead>
                 <tbody>
                   {targets.map((t) => (
@@ -203,7 +203,7 @@ export function ImportRecordsDialog({ officeId, module, onClose, onImported }: {
                         {t.hint && <div style={{ fontSize: 13, color: 'var(--t-muted)' }}>{t.hint}</div>}
                       </td>
                       <td>
-                        <select className="select" aria-label={`Column for ${t.label}`} value={mapping[t.id] ?? ''}
+                        <select className="form-control" aria-label={`Column for ${t.label}`} value={mapping[t.id] ?? ''}
                           onChange={(e) => setMapping((m) => { const n = { ...m }; if (e.target.value === '') delete n[t.id]; else n[t.id] = Number(e.target.value); return n; })}>
                           <option value="">Not in my file</option>
                           {file.headers.map((h, i) => <option key={`${h}-${i}`} value={i}>{h || `Column ${i + 1}`}</option>)}
@@ -215,13 +215,13 @@ export function ImportRecordsDialog({ officeId, module, onClose, onImported }: {
                 </tbody>
               </table>
             </div>
-            {missingRequired.length > 0 && <p className="field-error" style={{ margin: 0 }}>Choose a column for: {missingRequired.map((t) => t.label).join(', ')}.</p>}
-            {runError && <div className="alert danger"><div className="body">{runError}</div></div>}
+            {missingRequired.length > 0 && <p className="invalid-feedback d-block" style={{ margin: 0 }}>Choose a column for: {missingRequired.map((t) => t.label).join(', ')}.</p>}
+            {runError && <div className="alert alert-danger"><div className="body">{runError}</div></div>}
             <div className="form-actions">
-              <button type="button" className="btn btn--primary" disabled={missingRequired.length > 0 || !!progress} onClick={() => run(true)}>
+              <button type="button" className="btn btn-primary" disabled={missingRequired.length > 0 || !!progress} onClick={() => run(true)}>
                 {progress ? `Checking ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}...` : 'Check rows'}
               </button>
-              <button type="button" className="btn btn--ghost" disabled={!!progress} onClick={() => setStep('file')}>Choose another file</button>
+              <button type="button" className="btn btn-default" disabled={!!progress} onClick={() => setStep('file')}>Choose another file</button>
             </div>
           </>
         )}
@@ -235,12 +235,12 @@ export function ImportRecordsDialog({ officeId, module, onClose, onImported }: {
               <SummaryList counts={c} />
               {(c.invalid ?? 0) > 0 && <ProblemList results={results} onDownload={() => downloadProblems(results)} />}
               {(c.review ?? 0) > 0 && <p className="ws-note">Rows that go to duplicate review are not added until an administrator decides, in Duplicate review.</p>}
-              {runError && <div className="alert danger"><div className="body">{runError}</div></div>}
+              {runError && <div className="alert alert-danger"><div className="body">{runError}</div></div>}
               <div className="form-actions">
-                <button type="button" className="btn btn--primary" disabled={ok === 0 || !!progress} onClick={() => run(false)}>
+                <button type="button" className="btn btn-primary" disabled={ok === 0 || !!progress} onClick={() => run(false)}>
                   {progress ? `Importing ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}...` : `Import ${ok.toLocaleString()} ${ok === 1 ? 'row' : 'rows'}`}
                 </button>
-                <button type="button" className="btn btn--ghost" disabled={!!progress} onClick={() => setStep('map')}>Back to columns</button>
+                <button type="button" className="btn btn-default" disabled={!!progress} onClick={() => setStep('map')}>Back to columns</button>
               </div>
             </>
           );
@@ -249,10 +249,10 @@ export function ImportRecordsDialog({ officeId, module, onClose, onImported }: {
         {step === 'done' && imported && (
           <>
             <p style={{ margin: 0 }}><strong>Import finished.</strong> Each saved record is in the audit log, with this file&apos;s name.</p>
-            {runError && <div className="alert danger"><div className="body">{runError}</div></div>}
+            {runError && <div className="alert alert-danger"><div className="body">{runError}</div></div>}
             <SummaryList counts={counts(imported)} />
             {imported.some((r) => r.errors?.length) && <ProblemList results={imported} onDownload={() => downloadProblems(imported)} />}
-            <div className="form-actions"><button type="button" className="btn btn--primary" onClick={onClose}>Done</button></div>
+            <div className="form-actions"><button type="button" className="btn btn-primary" onClick={onClose}>Done</button></div>
           </>
         )}
       </div>
@@ -278,10 +278,10 @@ function ProblemList({ results, onDownload }: { results: ImportRowResult[]; onDo
     <div className="ws-stack-y" style={{ gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <strong style={{ flex: 1 }}>Rows to fix</strong>
-        <button type="button" className="btn btn--ghost" onClick={onDownload}><Icon name="download" size={16} /> Download rows to fix</button>
+        <button type="button" className="btn btn-default" onClick={onDownload}><Icon name="download" size={16} /> Download rows to fix</button>
       </div>
-      <div className="table-scroll" style={{ maxHeight: 260, overflow: 'auto' }}>
-        <table className="table">
+      <div className="table-responsive" style={{ maxHeight: 260, overflow: 'auto' }}>
+        <table className="table table-hover">
           <thead><tr><th>Row</th><th>Name</th><th>Problem</th></tr></thead>
           <tbody>
             {bad.slice(0, 100).map((r) => (

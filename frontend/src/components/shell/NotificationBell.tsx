@@ -80,7 +80,7 @@ export function NotificationBell({ onOpenPrivacy }: { onOpenPrivacy: () => void 
   const badge = unread + accounts.length;
   return (
     <div className="nb" ref={wrap}>
-      <button type="button" className="btn btn--ghost ws-topbar-btn nb-btn" aria-haspopup="dialog" aria-expanded={open}
+      <button type="button" className="btn btn-default ws-topbar-btn nb-btn" aria-haspopup="dialog" aria-expanded={open}
         aria-label={badge ? `Notifications, ${badge} new` : 'Notifications'} onClick={toggle}>
         <Icon name="bell" size={17} />
         {badge > 0 && <span className="nb-count" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
@@ -105,7 +105,7 @@ export function NotificationBell({ onOpenPrivacy }: { onOpenPrivacy: () => void 
                     )}
                   </div>
                   {issued?.id !== a.id && (
-                    <button type="button" className="btn btn--primary btn--sm" disabled={activating !== null} onClick={() => activate(a)}>
+                    <button type="button" className="btn btn-primary btn-sm" disabled={activating !== null} onClick={() => activate(a)}>
                       {activating === a.id ? 'Switching on...' : 'Activate'}
                     </button>
                   )}
@@ -114,7 +114,7 @@ export function NotificationBell({ onOpenPrivacy }: { onOpenPrivacy: () => void 
             </div>
           )}
           {failed && <p className="nb-empty">Could not load notifications. They will be checked again in a minute.</p>}
-          {!failed && items === null && <span className="spinner" />}
+          {!failed && items === null && <span className="spinner-border text-primary" />}
           {items?.length === 0 && <p className="nb-empty">Nothing to report. Exports, shared data, details shown, after-hours looks and large lists will show here.</p>}
           <ul className="nb-list">
             {items?.map((n) => (

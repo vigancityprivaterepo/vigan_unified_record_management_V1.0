@@ -105,6 +105,41 @@ export type Paginated<T> = {
   pageSize: number;
 };
 
+// An office's own documents (Files page), apart from citizen records.
+export type OfficeFileItem = {
+  id: string;
+  folderId: string | null;
+  folderName: string | null;
+  title: string;
+  docType: string;
+  docDate: string | null;
+  referenceNo: string | null;
+  tags: string[];
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+  updatedAt: string;
+  addedBy: string | null;
+  opensInBrowser: boolean;
+};
+export type OfficeFolderItem = { id: string; name: string; count: number };
+export type OfficeFilesOverview = { folders: OfficeFolderItem[]; unfiled: number; total: number; years: number[]; docTypes: string[] };
+export type OfficeFileFilter = { q?: string; folder?: string; type?: string; year?: number; page?: number };
+export type OfficeFileDetails = { title?: string; docType?: string; docDate?: string | null; referenceNo?: string | null; tags?: string[]; folderId?: string | null };
+
+// Fetches a file with the session cookie for the in-page preview; the
+// caller revokes the returned object URL when the preview closes.
+async function objectUrl(path: string): Promise<string> {
+  const res = await fetch(`${BACKEND_URL}${path}`, { credentials: 'include' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const err = body?.error ?? { code: 'UNKNOWN_ERROR', message: `Could not open the file (status ${res.status})` };
+    throw new ApiError(res.status, err.code, err.message, err.details);
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
 // Every office -- CSWD/Agriculture/Civil Registry included, as of the
 // offices-as-modules unification -- shares the one office_staff role.
 // dpo and mayor: see lib/viewOnly.ts accessFor() for what each role may do.
@@ -927,6 +962,30 @@ export const api = {
   requestDataShare: (officeId: string, input: { moduleId: string; barangayCode?: string | null; purpose: string; mode: 'export' | 'access'; days: number }) =>
     request<DataShare>(`/offices/${officeId}/data-shares`, { method: 'POST', body: JSON.stringify(input) }),
   sharedRecords: (officeId: string, id: string, page = 1) => request<SharedRecords>(`/offices/${officeId}/data-shares/${id}/records${queryString({ page })}`),
+  officeFilesOverview: (officeId: string) => request<OfficeFilesOverview>(`/offices/${officeId}/folders`),
+  officeFiles: (officeId: string, f: OfficeFileFilter = {}) => request<Paginated<OfficeFileItem>>(`/offices/${officeId}/files${queryString(f)}`),
+  createOfficeFolder: (officeId: string, name: string) =>
+    request<OfficeFolderItem>(`/offices/${officeId}/folders`, { method: 'POST', body: JSON.stringify({ name }) }),
+  renameOfficeFolder: (officeId: string, folderId: string, name: string) =>
+    request<{ id: string; name: string }>(`/offices/${officeId}/folders/${folderId}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  archiveOfficeFolder: (officeId: string, folderId: string) => request<void>(`/offices/${officeId}/folders/${folderId}`, { method: 'DELETE' }),
+  uploadOfficeFiles: (officeId: string, files: File[], titles: string[], details: Omit<OfficeFileDetails, 'title'>) => {
+    const fd = new FormData();
+    for (const file of files) fd.append('files', file);
+    fd.append('titles', JSON.stringify(titles));
+    fd.append('docType', details.docType ?? 'Other');
+    if (details.folderId) fd.append('folderId', details.folderId);
+    if (details.docDate) fd.append('docDate', details.docDate);
+    if (details.referenceNo) fd.append('referenceNo', details.referenceNo);
+    if (details.tags?.length) fd.append('tags', details.tags.join(','));
+    return request<{ created: Array<{ id: string; title: string }> }>(`/offices/${officeId}/files`, { method: 'POST', body: fd });
+  },
+  updateOfficeFile: (officeId: string, fileId: string, details: OfficeFileDetails) =>
+    request<{ id: string; changed: number }>(`/offices/${officeId}/files/${fileId}`, { method: 'PATCH', body: JSON.stringify(details) }),
+  archiveOfficeFile: (officeId: string, fileId: string) => request<void>(`/offices/${officeId}/files/${fileId}`, { method: 'DELETE' }),
+  officeFileUrl: (officeId: string, fileId: string) => objectUrl(`/offices/${officeId}/files/${fileId}/content`),
+  downloadOfficeFile: (officeId: string, file: { id: string; originalName: string }) =>
+    download(`/offices/${officeId}/files/${file.id}/content?download=1`, file.originalName),
   // Program gaps and disaster lists: officeId set = that office's own view
   // (/offices/:id/...), unset = admin's whole-city view (/admin/...).
   accessHistory: (personKey: string) => request<{ entries: AccessEntry[] }>(`/admin/privacy/people/${personKey}/access`),

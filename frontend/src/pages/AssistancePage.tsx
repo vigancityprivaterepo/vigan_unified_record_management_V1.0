@@ -42,27 +42,27 @@ export function AssistancePage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div className="ws-page-head" style={{ alignItems: 'flex-end' }}>
+      <div className="ws-page-head">
         <div className="grow">
           <h1>Assistance</h1>
         </div>
         {s && (
           <>
-            <label className="as-date">From <input type="date" className="input" value={from ?? s.from} max={to ?? s.to} onChange={(e) => e.target.value && set({ from: e.target.value })} /></label>
-            <label className="as-date">To <input type="date" className="input" value={to ?? s.to} min={from ?? s.from} onChange={(e) => e.target.value && set({ to: e.target.value })} /></label>
+            <label className="as-date">From <input type="date" className="form-control" value={from ?? s.from} max={to ?? s.to} onChange={(e) => e.target.value && set({ from: e.target.value })} /></label>
+            <label className="as-date">To <input type="date" className="form-control" value={to ?? s.to} min={from ?? s.from} onChange={(e) => e.target.value && set({ to: e.target.value })} /></label>
           </>
         )}
-        <select className="select" style={{ width: 'auto', minWidth: 200 }} aria-label="Filter by barangay" value={barangayCode ?? ''} onChange={(e) => set({ barangayCode: e.target.value || undefined })}>
+        <select className="form-control" style={{ width: 'auto', minWidth: 200 }} aria-label="Filter by barangay" value={barangayCode ?? ''} onChange={(e) => set({ barangayCode: e.target.value || undefined })}>
           <option value="">All barangays</option>
           {barangays.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
       </div>
       {access.edit && <AicsConnection />}
       {error != null && <LoadError what="assistance" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !s && <span className="spinner" />}
+      {error == null && !s && <span className="spinner-border text-primary" />}
 
       {s && s.programs.length === 0 && (
-        <section className="ws-card ws-card--pad">
+        <section className="card card-body">
           <p style={{ margin: 0, color: 'var(--t-muted)' }}>
             No program is counted as assistance yet. In Offices, open a program&rsquo;s settings and tick &ldquo;Counts as assistance&rdquo; for each program that gives help to people, such as financial aid, farm inputs or relief.
           </p>
@@ -79,10 +79,10 @@ export function AssistancePage() {
           </div>
 
           <div className="br-grid">
-            <section className="ws-card ws-card--pad ws-stack-y">
+            <section className="card card-body ws-stack-y">
               <h2 style={{ margin: 0, fontSize: 18 }}>By program</h2>
-              <div className="table-scroll">
-                <table className="table">
+              <div className="table-responsive">
+                <table className="table table-hover">
                   <thead><tr><th>Program</th><th className="as-num">Releases</th><th className="as-num">Households reached</th><th className="as-num">Value</th></tr></thead>
                   <tbody>
                     {s.programs.map((p) => (
@@ -101,7 +101,7 @@ export function AssistancePage() {
               </div>
             </section>
 
-            <section className="ws-card ws-card--pad ws-stack-y">
+            <section className="card card-body ws-stack-y">
               <h2 style={{ margin: 0, fontSize: 18 }}>Households not assisted, by barangay</h2>
               {notAssisted.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>None.</p>}
               <div>
@@ -117,13 +117,13 @@ export function AssistancePage() {
           </div>
 
           {!viewOnly && (
-            <section className="ws-card ws-card--pad ws-stack-y">
+            <section className="card card-body ws-stack-y">
               <div className="ws-section-head">
                 <div className="grow">
                   <h2 style={{ margin: 0, fontSize: 18 }}>Households</h2>
                   <p className="ws-kpi-sub" style={{ margin: '4px 0 0' }}>Most assisted first. A release is counted on the day it was recorded.</p>
                 </div>
-                <select className="select" style={{ width: 'auto' }} aria-label="Show households by times assisted" value={filters.times ?? ''} onChange={(e) => set({ times: (e.target.value || undefined) as AssistanceTimes | undefined })}>
+                <select className="form-control" style={{ width: 'auto' }} aria-label="Show households by times assisted" value={filters.times ?? ''} onChange={(e) => set({ times: (e.target.value || undefined) as AssistanceTimes | undefined })}>
                   <option value="">All households</option>
                   {TIMES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
@@ -149,14 +149,14 @@ function AicsConnection() {
   const r = status.lastResult;
   const problem = status.lastError;
   return (
-    <section className="ws-card ws-card--pad" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+    <section className="card card-body" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
       <div style={{ flex: 1, minWidth: 240 }}>
         <strong>Connected to AICS</strong>
         <div style={{ fontSize: 13, color: 'var(--t-muted)' }}>
           {status.lastRunAt ? `Last pulled ${new Date(status.lastRunAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not pulled yet'}
           {r && !problem && `: ${r.added.toLocaleString()} added${r.newCitizens ? ` (${r.newCitizens.toLocaleString()} new citizens)` : ''}${r.citizensFilledIn ? `, ${r.citizensFilledIn.toLocaleString()} citizens' missing details filled in` : ''}${r.updated ? `, ${r.updated.toLocaleString()} corrected` : ''}${r.householdMembersAdded ? `, ${r.householdMembersAdded.toLocaleString()} family members added to households${r.householdMembersToCheck ? ` (${r.householdMembersToCheck.toLocaleString()} to check in Duplicate review)` : ''}` : ''}${r.programRecordsAdded ? `, ${r.programRecordsAdded.toLocaleString()} added to CSWD program lists` : ''}${r.deathsRecorded ? `, ${r.deathsRecorded.toLocaleString()} deaths recorded for Civil Registry` : ''}${r.sentToReview ? `, ${r.sentToReview.toLocaleString()} sent to Duplicate review` : ''}${r.withdrawn ? `, ${r.withdrawn.toLocaleString()} withdrawn` : ''}${r.skippedNoBirthdate ? `, ${r.skippedNoBirthdate.toLocaleString()} skipped (no date of birth in AICS)` : ''}`}
         </div>
-        {problem && <div className="field-error">{problem}</div>}
+        {problem && <div className="invalid-feedback d-block">{problem}</div>}
       </div>
     </section>
   );
@@ -171,9 +171,9 @@ function Kpi({ label, value, sub, onClick }: { label: string; value: string; sub
     </>
   );
   return onClick ? (
-    <button type="button" className="ws-card ws-kpi br-kpi-btn" onClick={onClick}>{body}</button>
+    <button type="button" className="card ws-kpi br-kpi-btn" onClick={onClick}>{body}</button>
   ) : (
-    <div className="ws-card ws-kpi">{body}</div>
+    <div className="card ws-kpi">{body}</div>
   );
 }
 
@@ -213,18 +213,18 @@ function HouseholdTable({ filters }: { filters: AssistanceFilters }) {
         <strong>{result ? `${result.total.toLocaleString()} ${result.total === 1 ? 'household' : 'households'}` : ''}</strong>
         <span style={{ flex: 1 }} />
         {canExport && (
-          <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={exporting || !result?.total}>
+          <button type="button" className="btn btn-default" onClick={exportCsv} disabled={exporting || !result?.total}>
             <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
           </button>
         )}
       </div>
-      {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
+      {exportError && <div className="alert alert-danger"><div className="body">{exportError}</div></div>}
       {error != null && <LoadError what="the household list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !result && <span className="spinner" />}
+      {error == null && !result && <span className="spinner-border text-primary" />}
       {result && result.total === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>No households match these filters.</p>}
       {result && result.total > 0 && (
-        <div className="table-scroll">
-          <table className="table">
+        <div className="table-responsive">
+          <table className="table table-hover">
             <thead>
               <tr><th>Household head</th><th>Barangay</th><th className="as-num">Members</th><th className="as-num">Times assisted</th><th className="as-num">Value</th><th>Programs</th><th>Last assisted</th></tr>
             </thead>

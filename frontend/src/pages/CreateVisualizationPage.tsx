@@ -27,7 +27,7 @@ export function CreateVisualizationPage() {
       </div>
 
       {created && (
-        <div className="alert success">
+        <div className="alert alert-success">
           <div className="ico">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 12l2 2 4-4" />
@@ -41,14 +41,14 @@ export function CreateVisualizationPage() {
       )}
 
       <div className="card">
-        <div className="card-head">
+        <div className="card-header">
           <div className="card-title-wrap">
             <h3 className="card-title">Create a visualization</h3>
           </div>
         </div>
 
         {error && (
-          <div className="field-error" style={{ marginBottom: 12 }}>
+          <div className="invalid-feedback d-block" style={{ marginBottom: 12 }}>
             {error}
           </div>
         )}

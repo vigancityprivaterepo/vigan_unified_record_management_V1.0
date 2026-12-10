@@ -92,7 +92,7 @@ export function AdminInsightsPage({ embedded = false }: { embedded?: boolean } =
           {brgyName && <FilterChip label={`Barangay: ${brgyName}`} onRemove={() => setFilters((f) => ({ ...f, barangayCode: null }))} />}
           {comboLabel && <FilterChip label={`Programs: ${comboLabel}`} onRemove={() => setFilters((f) => ({ ...f, bucketModuleIds: null }))} />}
           {filters.monthFrom && <FilterChip label={`Registered in ${monthLabel(filters.monthFrom)}`} onRemove={() => setFilters((f) => ({ ...f, monthFrom: null, monthTo: null }))} />}
-          <button className="btn btn--ghost btn--sm" onClick={() => setFilters(EMPTY_FILTERS)}>Clear all</button>
+          <button className="btn btn-default btn-sm" onClick={() => setFilters(EMPTY_FILTERS)}>Clear all</button>
         </div>
       )}
 
@@ -129,7 +129,7 @@ export function AdminInsightsPage({ embedded = false }: { embedded?: boolean } =
 
       <div className="insights-grid">
         <div className="card">
-          <div className="card-head">
+          <div className="card-header">
             <div className="card-title-wrap">
               <h3 className="card-title">Matching citizens{inBrgy}</h3>
             </div>
@@ -169,7 +169,7 @@ function monthLabel(ym: string): string {
 function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="card insights-chart-tall">
-      <div className="card-head">
+      <div className="card-header">
         <div className="card-title-wrap">
           <h3 className="card-title">{title}</h3>
         </div>

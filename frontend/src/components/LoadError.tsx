@@ -6,12 +6,12 @@ import { ApiError } from '@/lib/api';
 export function LoadError({ what, error, onRetry }: { what: string; error: unknown; onRetry?: () => void }) {
   const reason = error instanceof ApiError ? error.message : error instanceof Error ? error.message : null;
   return (
-    <div className="alert danger" role="alert">
+    <div className="alert alert-danger" role="alert">
       <div className="body">
         <strong>Couldn't load {what}.</strong> {reason ? `${reason}.` : 'Check the connection to the server.'}
       </div>
       {onRetry && (
-        <button type="button" className="btn btn--ghost btn--sm" onClick={onRetry}>
+        <button type="button" className="btn btn-default btn-sm" onClick={onRetry}>
           Retry
         </button>
       )}

@@ -23,7 +23,7 @@ export function MultiSelectDropdown({
   }, [open]);
 
   return (
-    <div className="field">
+    <div className="form-group">
       <label className="field-label">{label}</label>
       <div className="select-dropdown" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="select-dropdown-trigger" onClick={() => setOpen((v) => !v)}>

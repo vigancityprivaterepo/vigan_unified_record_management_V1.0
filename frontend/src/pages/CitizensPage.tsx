@@ -92,12 +92,12 @@ export function CitizensPage({ initialQuery = '', onNavigate }: { initialQuery?:
       </div>
 
       {error && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="body">{error}</div>
         </div>
       )}
 
-      <div className="ws-card ws-fill-card">
+      <div className="card ws-fill-card">
           <form
             style={{ padding: 14 }}
             onSubmit={(e) => {
@@ -117,7 +117,7 @@ export function CitizensPage({ initialQuery = '', onNavigate }: { initialQuery?:
             </div>
           </form>
           <div className="ws-hh-grid">
-            {results === null && <div style={{ padding: 18 }}><span className="spinner" /></div>}
+            {results === null && <div style={{ padding: 18 }}><span className="spinner-border text-primary" /></div>}
             {results?.items.length === 0 && <div style={{ padding: 18, color: 'var(--t-muted)' }}>No matches.</div>}
             {results?.items.map((c) => {
               const age = ageOf(c.personBdate);
@@ -154,7 +154,7 @@ export function CitizensPage({ initialQuery = '', onNavigate }: { initialQuery?:
 
       {selectedKey && (
         <Modal title="Citizen profile" eyebrow="Citizens" wide onClose={() => setSelectedKey(null)}>
-          {!selected && <span className="spinner" />}
+          {!selected && <span className="spinner-border text-primary" />}
           {selected && (
             <CitizenProfile
               data={selected}
@@ -188,7 +188,7 @@ function CitizenProfile({ data, onOpen, onOpenHousehold, onUpdated }: {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-      <div className="ws-card ws-card--pad" style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+      <div className="card card-body" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
         <span className="ws-avatar ws-avatar--dark" style={{ width: 64, height: 64, fontSize: 22 }}>{initials(fullName(citizen))}</span>
         <div style={{ flex: 1, minWidth: 220 }}>
           <div className="ws-eyebrow" style={{ color: 'var(--t-muted)', marginBottom: 6 }}>
@@ -204,7 +204,7 @@ function CitizenProfile({ data, onOpen, onOpenHousehold, onUpdated }: {
         </div>
       </div>
 
-      <div className="ws-card ws-card--pad">
+      <div className="card card-body">
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
           <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Records across offices</h2>
           <span style={{ fontSize: 14, color: 'var(--t-muted)' }}>
@@ -236,11 +236,11 @@ function CitizenProfile({ data, onOpen, onOpenHousehold, onUpdated }: {
       </div>
 
       <div className="ws-cz-bottom">
-        <div className="ws-card ws-card--pad">
+        <div className="card card-body">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Household</h2>
             {household.length > 0 && onOpenHousehold && (
-              <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => onOpenHousehold(citizen.personKey)}>
+              <button type="button" className="btn btn-default ws-topbar-btn" style={{ height: 36 }} onClick={() => onOpenHousehold(citizen.personKey)}>
                 Open household
               </button>
             )}
@@ -323,16 +323,16 @@ function GovernmentIdsSection({
   ];
 
   return (
-    <div className="ws-card ws-card--pad">
+    <div className="card card-body">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Government IDs</h2>
         {!editing && (
-          <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => setRevealed((r) => !r)}>
+          <button type="button" className="btn btn-default ws-topbar-btn" style={{ height: 36 }} onClick={() => setRevealed((r) => !r)}>
             {revealed ? 'Hide' : 'Reveal'}
           </button>
         )}
         {canEdit && (
-          <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => setEditing((v) => !v)}>
+          <button type="button" className="btn btn-default ws-topbar-btn" style={{ height: 36 }} onClick={() => setEditing((v) => !v)}>
             {editing ? 'Cancel' : 'Edit'}
           </button>
         )}
@@ -349,13 +349,13 @@ function GovernmentIdsSection({
       {editing && (
         <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {(['sss', 'philhealth', 'gsis'] as const).map((k) => (
-            <div key={k} className="field">
+            <div key={k} className="form-group">
               <label className="field-label" htmlFor={`gov-${k}`}>{k === 'sss' ? 'SSS' : k === 'gsis' ? 'GSIS' : 'PhilHealth'}</label>
-              <input id={`gov-${k}`} className="input mono" value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />
+              <input id={`gov-${k}`} className="form-control mono" value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />
             </div>
           ))}
-          {error && <div className="field-error">{error}</div>}
-          <button type="submit" className="btn btn--primary" disabled={saving} style={{ alignSelf: 'flex-start' }}>
+          {error && <div className="invalid-feedback d-block">{error}</div>}
+          <button type="submit" className="btn btn-primary" disabled={saving} style={{ alignSelf: 'flex-start' }}>
             {saving ? 'Saving...' : 'Save'}
           </button>
         </form>

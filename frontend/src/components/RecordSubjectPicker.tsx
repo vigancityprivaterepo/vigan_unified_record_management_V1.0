@@ -17,7 +17,7 @@ const CHOICES: Array<{ value: RecordSubject; label: string; hint: string }> = [
 
 export function RecordSubjectPicker({ value, onChange, name }: { value: RecordSubject; onChange: (v: RecordSubject) => void; name: string }) {
   return (
-    <fieldset className="field span-2" style={{ border: 0, padding: 0, margin: 0 }}>
+    <fieldset className="form-group span-2" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend className="field-label">What is each record about?</legend>
       <div className="rs-choices">
         {CHOICES.map((c) => (

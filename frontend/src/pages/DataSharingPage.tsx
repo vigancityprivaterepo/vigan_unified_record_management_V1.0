@@ -43,8 +43,8 @@ export function DataSharingPage() {
     <div className="ov">
       <PageHead title="Data sharing" sub="Offices asking for another office's records. Every request, decision, download and view is logged." />
       {error != null && <LoadError what="the data sharing requests" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !shares && <span className="spinner" />}
-      {actionError && <div className="alert danger"><div className="body">{actionError}</div></div>}
+      {error == null && !shares && <span className="spinner-border text-primary" />}
+      {actionError && <div className="alert alert-danger"><div className="body">{actionError}</div></div>}
 
       {shares && (
         <>
@@ -62,13 +62,13 @@ export function DataSharingPage() {
                 <li key={s.id} className="ds-row">
                   <div className="ds-main">
                     <strong>{s.requestingOffice.name}</strong> asks for {shareScope(s)}
-                    <span className="muted">{shareTerms(s)} · asked {longDate(s.requestedAt)}{s.requestedBy ? ` by ${s.requestedBy}` : ''}</span>
+                    <span className="text-muted">{shareTerms(s)} · asked {longDate(s.requestedAt)}{s.requestedBy ? ` by ${s.requestedBy}` : ''}</span>
                     <q className="ds-purpose">{s.purpose}</q>
                   </div>
                   {decides && (
                     <div className="ds-actions">
-                      <button type="button" className="btn btn--primary" onClick={() => setApproving(s)}>Approve</button>
-                      <button type="button" className="btn btn--ghost" onClick={() => setNoting({ share: s, action: 'refuse' })}>Refuse</button>
+                      <button type="button" className="btn btn-primary" onClick={() => setApproving(s)}>Approve</button>
+                      <button type="button" className="btn btn-default" onClick={() => setNoting({ share: s, action: 'refuse' })}>Refuse</button>
                     </div>
                   )}
                 </li>
@@ -79,8 +79,8 @@ export function DataSharingPage() {
           <Panel id="ds-decided" title="Decided">
             {decided.length === 0 && <p className="ov-note">No decisions yet.</p>}
             {decided.length > 0 && (
-              <div className="table-scroll">
-                <table className="table">
+              <div className="table-responsive">
+                <table className="table table-hover">
                   <thead><tr><th>Office</th><th>Data</th><th>Terms</th><th>Status</th><th>Decision</th><th /></tr></thead>
                   <tbody>
                     {decided.map((s) => (
@@ -91,14 +91,14 @@ export function DataSharingPage() {
                         <td><SharePill share={s} /></td>
                         <td>
                           {s.decidedAt ? longDate(s.decidedAt) : ''}{s.decidedBy ? `, ${s.decidedBy}` : ''}
-                          {s.decisionNote && <div className="muted">{s.decisionNote}</div>}
+                          {s.decisionNote && <div className="text-muted">{s.decisionNote}</div>}
                         </td>
                         <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                           {decides && s.state === 'approved' && s.mode === 'export' && (
-                            <button type="button" className="btn btn--ghost" onClick={() => download(s)}><Icon name="download" size={16} /> File</button>
+                            <button type="button" className="btn btn-default" onClick={() => download(s)}><Icon name="download" size={16} /> File</button>
                           )}
                           {decides && s.state === 'approved' && s.mode === 'access' && (
-                            <button type="button" className="btn btn--ghost" onClick={() => setNoting({ share: s, action: 'revoke' })}>End access</button>
+                            <button type="button" className="btn btn-default" onClick={() => setNoting({ share: s, action: 'revoke' })}>End access</button>
                           )}
                         </td>
                       </tr>
@@ -152,34 +152,34 @@ function ApproveForm({ share, barangays, onDone, onCancel }: {
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <p className="ws-note">{share.purpose}</p>
       <p style={{ margin: 0, color: 'var(--t-muted)' }}>You can give less than was asked: one barangay instead of the whole city, or fewer days.</p>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ds-mode">How</label>
-        <select id="ds-mode" className="select" value={mode} onChange={(e) => setMode(e.target.value as DataShare['mode'])}>
+        <select id="ds-mode" className="form-control" value={mode} onChange={(e) => setMode(e.target.value as DataShare['mode'])}>
           <option value="access">Access in the system, read only, for a set number of days</option>
           <option value="export">A file that you download and hand over</option>
         </select>
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ds-brgy">Barangay</label>
-        <select id="ds-brgy" className="select" value={barangayCode} onChange={(e) => setBarangayCode(e.target.value)}>
+        <select id="ds-brgy" className="form-control" value={barangayCode} onChange={(e) => setBarangayCode(e.target.value)}>
           <option value="">All barangays</option>
           {barangays.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
       </div>
       {mode === 'access' && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="ds-days">Days of access (asked: {share.days})</label>
-          <input id="ds-days" className="input" type="number" min={1} max={365} value={days} onChange={(e) => setDays(Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 1)))} />
+          <input id="ds-days" className="form-control" type="number" min={1} max={365} value={days} onChange={(e) => setDays(Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 1)))} />
         </div>
       )}
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ds-note">Note to the office (optional)</label>
-        <textarea id="ds-note" className="textarea" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea id="ds-note" className="form-control" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? 'Saving...' : 'Approve'}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Approve'}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
@@ -206,14 +206,14 @@ function NoteForm({ share, action, onDone, onCancel }: { share: DataShare; actio
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <p style={{ margin: 0 }}>{shareScope(share)}</p>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ds-reason">Reason, shown to {share.requestingOffice.name}</label>
-        <textarea id="ds-reason" className="textarea" rows={3} minLength={3} maxLength={1000} required value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
+        <textarea id="ds-reason" className="form-control" rows={3} minLength={3} maxLength={1000} required value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
       </div>
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving || note.trim().length < 3}>{saving ? 'Saving...' : action === 'refuse' ? 'Refuse' : 'End access'}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving || note.trim().length < 3}>{saving ? 'Saving...' : action === 'refuse' ? 'Refuse' : 'End access'}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );

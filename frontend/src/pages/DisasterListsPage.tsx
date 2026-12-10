@@ -76,9 +76,9 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
           </button>
         )}
       </PageHead>
-      {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
+      {exportError && <div className="alert alert-danger"><div className="body">{exportError}</div></div>}
       {error != null && <LoadError what="the disaster lists" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !data && <span className="spinner" />}
+      {error == null && !data && <span className="spinner-border text-primary" />}
 
       {data && t && (
         <>
@@ -86,7 +86,7 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
           <div className="ov-panel dl-event" style={{ padding: '16px 24px' }}>
             <label className="field-label" htmlFor="dl-event" style={{ margin: 0 }}>Relief event</label>
             {newEvent === null ? (
-              <select id="dl-event" className="select" value={event} onChange={(e) => (e.target.value === '__new' ? setNewEvent('') : setEvent(e.target.value))}>
+              <select id="dl-event" className="form-control" value={event} onChange={(e) => (e.target.value === '__new' ? setNewEvent('') : setEvent(e.target.value))}>
                 <option value="">None chosen</option>
                 {event && !known && <option value={event}>{event} (new, nothing recorded yet)</option>}
                 {data.reliefEvents.map((ev) => (
@@ -96,9 +96,9 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
               </select>
             ) : (
               <form className="dl-new-event" onSubmit={(e) => { e.preventDefault(); if (newEvent.trim()) { setEvent(newEvent.trim()); setNewEvent(null); } }}>
-                <input id="dl-event" className="input" autoFocus value={newEvent} maxLength={120} placeholder="Event name, e.g. Typhoon Kristine" onChange={(e) => setNewEvent(e.target.value)} />
-                <button type="submit" className="btn btn--primary" disabled={!newEvent.trim()}>Use this event</button>
-                <button type="button" className="btn btn--ghost" onClick={() => setNewEvent(null)}>Cancel</button>
+                <input id="dl-event" className="form-control" autoFocus value={newEvent} maxLength={120} placeholder="Event name, e.g. Typhoon Kristine" onChange={(e) => setNewEvent(e.target.value)} />
+                <button type="submit" className="btn btn-primary" disabled={!newEvent.trim()}>Use this event</button>
+                <button type="button" className="btn btn-default" onClick={() => setNewEvent(null)}>Cancel</button>
               </form>
             )}
             <span className="ws-kpi-sub">
@@ -135,13 +135,13 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
           <p className="ov-note" style={{ marginTop: -8 }}>A person can have more than one need.</p>
 
           <Panel id="dl-brgy" title="By barangay" aside={
-            access.names ? <button type="button" className="btn btn--ghost" onClick={() => setScope({ code: null, name: 'All barangays' })} disabled={!t.people}>View everyone</button> : undefined
+            access.names ? <button type="button" className="btn btn-default" onClick={() => setScope({ code: null, name: 'All barangays' })} disabled={!t.people}>View everyone</button> : undefined
           }>
             <p className="ov-note" style={{ marginTop: -8 }}>Most residents who may need help first. Barangays with none are not listed.</p>
             {data.barangays.length === 0 && <p className="ov-note">No residents in the registry match these needs yet.</p>}
             {data.barangays.length > 0 && (
-              <div className="table-scroll">
-                <table className="table">
+              <div className="table-responsive">
+                <table className="table table-hover">
                   <thead>
                     <tr>
                       <th>Barangay</th><th>People</th><th>Households</th>
@@ -161,8 +161,8 @@ export function DisasterListsPage({ officeId }: { officeId?: string } = {}) {
                           <td>{b.evacuatedNow || ''}</td>
                           {event && <td><strong style={b.households - b.reliefHouseholds > 0 ? { color: 'var(--ov-act)' } : undefined}>{b.households - b.reliefHouseholds}</strong> of {b.households}</td>}
                           <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                            {access.names && <button type="button" className="btn btn--ghost" onClick={() => setScope(s)}>View</button>}{' '}
-                            {access.prints && b.code && <button type="button" className="btn btn--ghost" onClick={() => setPrinting(s)} aria-label={`Print list for ${s.name}`}>Print</button>}
+                            {access.names && <button type="button" className="btn btn-default" onClick={() => setScope(s)}>View</button>}{' '}
+                            {access.prints && b.code && <button type="button" className="btn btn-default" onClick={() => setPrinting(s)} aria-label={`Print list for ${s.name}`}>Print</button>}
                           </td>
                         </tr>
                       );
@@ -225,7 +225,7 @@ function PeopleModal({ canExport, canPrint, officeId, event, eventLabel, reliefF
             <button key={n.key} type="button" className={`ws-chip${category === n.key ? ' is-on' : ''}`} onClick={() => pick(n.key)}>{n.plural}</button>
           ))}
           {event && (
-            <select className="select" style={{ width: 'auto' }} aria-label="Relief" value={relief ?? ''}
+            <select className="form-control" style={{ width: 'auto' }} aria-label="Relief" value={relief ?? ''}
               onChange={(e) => { setRelief((e.target.value || undefined) as ReliefFilter['relief']); setPage(1); }}>
               <option value="">Relief: everyone</option>
               <option value="not_received">Not yet reached</option>
@@ -233,17 +233,17 @@ function PeopleModal({ canExport, canPrint, officeId, event, eventLabel, reliefF
             </select>
           )}
           <span style={{ flex: 1 }} />
-          {canExport && <button type="button" className="btn btn--ghost" onClick={exportCsv} disabled={!result?.total}><Icon name="download" size={16} /> Export CSV</button>}
-          {canPrint && scope.code && <button type="button" className="btn btn--primary" onClick={onPrint}>Print list</button>}
+          {canExport && <button type="button" className="btn btn-default" onClick={exportCsv} disabled={!result?.total}><Icon name="download" size={16} /> Export CSV</button>}
+          {canPrint && scope.code && <button type="button" className="btn btn-primary" onClick={onPrint}>Print list</button>}
         </div>
-        {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
+        {exportError && <div className="alert alert-danger"><div className="body">{exportError}</div></div>}
         {error != null && <LoadError what="this list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-        {error == null && !result && <span className="spinner" />}
+        {error == null && !result && <span className="spinner-border text-primary" />}
         {result && (
           <>
             <strong>{result.total.toLocaleString()} {result.total === 1 ? 'person' : 'people'}</strong>
-            <div className="table-scroll">
-              <table className="table">
+            <div className="table-responsive">
+              <table className="table table-hover">
                 <thead>
                   <tr><th>Name</th><th>Age</th><th>Sex</th><th>Needs</th>{!scope.code && <th>Barangay</th>}<th>Street</th><th>Evacuation center now</th>{event && <th>Relief: {eventLabel ?? event}</th>}</tr>
                 </thead>
@@ -267,7 +267,7 @@ function PeopleModal({ canExport, canPrint, officeId, event, eventLabel, reliefF
                           <td style={{ whiteSpace: 'nowrap' }}>
                             {p.reliefReceived ? 'Received' : <strong>Not yet</strong>}
                             {!p.reliefReceived && newHousehold && reliefForm && officeId && (
-                              <> <button type="button" className="btn btn--ghost dl-mark" onClick={() => setMarking(p)}>Mark received</button></>
+                              <> <button type="button" className="btn btn-default dl-mark" onClick={() => setMarking(p)}>Mark received</button></>
                             )}
                           </td>
                         )}
@@ -326,7 +326,7 @@ function PrintSheet({ officeId, event, eventLabel, scope, onDone }: { officeId?:
   if (error) {
     return (
       <Modal title="Could not print" onClose={onDone}>
-        <div className="alert danger"><div className="body">{error}</div></div>
+        <div className="alert alert-danger"><div className="body">{error}</div></div>
       </Modal>
     );
   }
@@ -404,10 +404,10 @@ function MarkReliefForm({ officeId, person, eventLabel, fields, onSaved, onCance
         {person.barangay ? `, ${person.barangay}` : ''}. One claim per household for <strong>{eventLabel}</strong>.
       </p>
       <DynamicExtraFields fields={shown} values={values} onChange={(key: string, value: FieldValue) => setValues((v) => ({ ...v, [key]: value }))} />
-      {error && <div className="alert danger"><div className="body">{error}</div></div>}
+      {error && <div className="alert alert-danger"><div className="body">{error}</div></div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? 'Saving...' : 'Save as received'}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save as received'}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );

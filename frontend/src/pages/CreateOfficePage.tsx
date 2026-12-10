@@ -19,13 +19,13 @@ export function CreateOfficePage() {
         </div>
       </div>
       {created && (
-        <div className="alert success">
+        <div className="alert alert-success">
           <div className="body">
             &ldquo;{created}&rdquo; created. Go to <strong>Offices</strong> to add programs to it.
           </div>
         </div>
       )}
-      <div className="ws-card ws-card--pad">
+      <div className="card card-body">
         <CreateOfficeForm onCreated={(o) => setCreated(o.name)} />
       </div>
     </div>
@@ -82,23 +82,23 @@ export function CreateOfficeForm({ onCreated }: { onCreated: (office: Office) =>
   return (
     <form onSubmit={handleCreate} className="form-grid">
       {error && (
-        <div className="alert danger span-2">
+        <div className="alert alert-danger span-2">
           <div className="body">{error}</div>
         </div>
       )}
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="office-name">
           Office name
         </label>
-        <input id="office-name" className="input" value={name} onChange={(e) => handleNameChange(e.target.value)} required autoFocus />
+        <input id="office-name" className="form-control" value={name} onChange={(e) => handleNameChange(e.target.value)} required autoFocus />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="office-slug">
           Identifier (cannot be changed later)
         </label>
         <input
           id="office-slug"
-          className="input mono"
+          className="form-control mono"
           value={slug}
           onChange={(e) => {
             setSlugTouched(true);
@@ -107,14 +107,14 @@ export function CreateOfficeForm({ onCreated }: { onCreated: (office: Office) =>
           required
         />
       </div>
-      <div className="field span-2">
+      <div className="form-group span-2">
         <label className="field-label" htmlFor="office-description">
           Description (optional)
         </label>
-        <input id="office-description" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <input id="office-description" className="form-control" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <RecordSubjectPicker name="office-subject" value={subject} onChange={setSubject} />
-      <div className="field span-2">
+      <div className="form-group span-2">
         <OfficeAppearancePicker
           hue={hue}
           icon={icon}
@@ -126,8 +126,8 @@ export function CreateOfficeForm({ onCreated }: { onCreated: (office: Office) =>
           }}
         />
       </div>
-      <div className="field span-2" style={{ alignItems: 'flex-start' }}>
-        <button type="submit" className="btn btn--primary btn--lg" disabled={creating}>
+      <div className="form-group span-2" style={{ alignItems: 'flex-start' }}>
+        <button type="submit" className="btn btn-primary" disabled={creating}>
           {creating ? 'Creating...' : 'Create office'}
         </button>
       </div>

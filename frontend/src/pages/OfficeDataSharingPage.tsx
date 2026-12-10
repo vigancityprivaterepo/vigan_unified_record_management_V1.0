@@ -31,7 +31,7 @@ export function OfficeDataSharingPage({ officeId }: { officeId: string }) {
         <button type="button" className="ov-btn" onClick={() => setAsking(true)} disabled={!data?.programs.length}>Ask for data</button>
       </PageHead>
       {error != null && <LoadError what="your data sharing requests" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !data && <span className="spinner" />}
+      {error == null && !data && <span className="spinner-border text-primary" />}
 
       {data && (
         <Panel id="ods-mine" title="Our requests">
@@ -43,14 +43,14 @@ export function OfficeDataSharingPage({ officeId }: { officeId: string }) {
                 <li key={s.id} className="ds-row">
                   <div className="ds-main">
                     <strong>{shareScope(s)}</strong>
-                    <span className="muted">{shareTerms(s)} · asked {longDate(s.requestedAt)}</span>
+                    <span className="text-muted">{shareTerms(s)} · asked {longDate(s.requestedAt)}</span>
                     <q className="ds-purpose">{s.purpose}</q>
                     {s.decisionNote && <span>DPO: {s.decisionNote}</span>}
                     {s.mode === 'export' && s.state === 'approved' && <span>The DPO hands over the file.</span>}
                   </div>
                   <div className="ds-actions">
                     <SharePill share={s} />
-                    {open && <button type="button" className="btn btn--primary" onClick={() => setOpened(s)}>Open</button>}
+                    {open && <button type="button" className="btn btn-primary" onClick={() => setOpened(s)}>Open</button>}
                   </div>
                 </li>
               );
@@ -101,9 +101,9 @@ function AskForm({ officeId, programs, barangays, onDone, onCancel }: {
 
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ask-program">Records of</label>
-        <select id="ask-program" className="select" value={moduleId} onChange={(e) => setModuleId(e.target.value)} required>
+        <select id="ask-program" className="form-control" value={moduleId} onChange={(e) => setModuleId(e.target.value)} required>
           <option value="" disabled>Choose a program</option>
           {Object.entries(byOffice).map(([office, list]) => (
             <optgroup key={office} label={office}>
@@ -112,35 +112,35 @@ function AskForm({ officeId, programs, barangays, onDone, onCancel }: {
           ))}
         </select>
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ask-brgy">Barangay</label>
-        <select id="ask-brgy" className="select" value={barangayCode} onChange={(e) => setBarangayCode(e.target.value)}>
+        <select id="ask-brgy" className="form-control" value={barangayCode} onChange={(e) => setBarangayCode(e.target.value)}>
           <option value="">All barangays</option>
           {barangays.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ask-mode">How</label>
-        <select id="ask-mode" className="select" value={mode} onChange={(e) => setMode(e.target.value as 'access' | 'export')}>
+        <select id="ask-mode" className="form-control" value={mode} onChange={(e) => setMode(e.target.value as 'access' | 'export')}>
           <option value="access">Read the records here, for a set number of days</option>
           <option value="export">A file from the DPO</option>
         </select>
       </div>
       {mode === 'access' && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="ask-days">For how many days</label>
-          <input id="ask-days" className="input" type="number" min={1} max={365} value={days} onChange={(e) => setDays(Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 1)))} />
+          <input id="ask-days" className="form-control" type="number" min={1} max={365} value={days} onChange={(e) => setDays(Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 1)))} />
         </div>
       )}
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="ask-purpose">What it is for</label>
-        <textarea id="ask-purpose" className="textarea" rows={3} minLength={10} maxLength={1000} required value={purpose} onChange={(e) => setPurpose(e.target.value)}
+        <textarea id="ask-purpose" className="form-control" rows={3} minLength={10} maxLength={1000} required value={purpose} onChange={(e) => setPurpose(e.target.value)}
           placeholder="For example: check which seniors are also farmers for the seed distribution" />
       </div>
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving || !moduleId || purpose.trim().length < 10}>{saving ? 'Sending...' : 'Send to the DPO'}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving || !moduleId || purpose.trim().length < 10}>{saving ? 'Sending...' : 'Send to the DPO'}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
@@ -161,11 +161,11 @@ function SharedTable({ officeId, share }: { officeId: string; share: DataShare }
     <div className="ov" style={{ gap: 14 }}>
       <p className="ov-note">{shareScope(share)}. {share.expiresAt ? `Open until ${longDate(share.expiresAt)}.` : ''} Read only; every page you open is logged.</p>
       {error != null && <LoadError what="the shared records" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !result && <span className="spinner" />}
+      {error == null && !result && <span className="spinner-border text-primary" />}
       {result && result.total === 0 && <p className="ov-note">No records match.</p>}
       {result && result.total > 0 && (
-        <div className="table-scroll">
-          <table className="table">
+        <div className="table-responsive">
+          <table className="table table-hover">
             <thead><tr><th>Name</th><th>Birthdate</th><th>Barangay</th><th>Added</th>{result.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
             <tbody>
               {result.items.map((r) => (

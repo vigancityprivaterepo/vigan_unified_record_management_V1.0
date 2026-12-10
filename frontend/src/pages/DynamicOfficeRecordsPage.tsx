@@ -77,33 +77,33 @@ export function DynamicOfficeRecordsPage({ officeId, officeName, module: officeM
           <p>{stats ? `${stats.total.toLocaleString()} on record · ${stats.month.toLocaleString()} added this month` : officeName}</p>
         </div>
         {canExport && (
-          <button className="btn btn--ghost btn--lg" onClick={handleExport} disabled={exporting}>
+          <button className="btn btn-default" onClick={handleExport} disabled={exporting}>
             <Icon name="download" size={16} />
             {exporting ? 'Exporting...' : `Export ${officeModule.name} list`}
           </button>
         )}
-        <button className="btn btn--ghost btn--lg" onClick={() => setReporting(true)}>
+        <button className="btn btn-default" onClick={() => setReporting(true)}>
           <Icon name="chart" size={16} />
           Report
         </button>
         {canLink && (
-          <button className="btn btn--ghost btn--lg" onClick={() => setLinking(true)}>
+          <button className="btn btn-default" onClick={() => setLinking(true)}>
             <Icon name="link" size={16} />
             Link to registry
           </button>
         )}
         {!readOnly && (
-          <button className="btn btn--ghost btn--lg" onClick={() => setImporting(true)}>
+          <button className="btn btn-default" onClick={() => setImporting(true)}>
             <Icon name="list" size={16} />
             Import
           </button>
         )}
         {!readOnly && onNew && (
-          <button className="btn btn--primary btn--lg" onClick={onNew}><Icon name="plus" size={16} strokeWidth={2.4} />New registration</button>
+          <button className="btn btn-primary" onClick={onNew}><Icon name="plus" size={16} strokeWidth={2.4} />New registration</button>
         )}
       </div>
       {exportError && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="body">{exportError}</div>
         </div>
       )}
@@ -114,13 +114,13 @@ export function DynamicOfficeRecordsPage({ officeId, officeName, module: officeM
             {stats.unlinked > 0 && (
               <li>
                 <p><strong>{stats.unlinked.toLocaleString()}</strong> {stats.unlinked === 1 ? 'record is' : 'records are'} not tied to a resident yet <span className="oh-detail">Shown as Needs matching; open one to match it.</span></p>
-                {canLink && <button type="button" className="btn btn--ghost oh-btn" onClick={() => setLinking(true)}>Link to registry</button>}
+                {canLink && <button type="button" className="btn btn-default oh-btn" onClick={() => setLinking(true)}>Link to registry</button>}
               </li>
             )}
             {todo.map((t) => (
               <li key={t.key}>
                 <p><strong>{t.count.toLocaleString()}</strong> {t.label.charAt(0).toLowerCase() + t.label.slice(1)}{t.detail && <span className="oh-detail"> {t.detail}.</span>}</p>
-                {onGo && <button type="button" className="btn btn--ghost oh-btn" onClick={() => onGo(t.go)}>View list</button>}
+                {onGo && <button type="button" className="btn btn-default oh-btn" onClick={() => onGo(t.go)}>View list</button>}
               </li>
             ))}
             {stats.review > 0 && (
@@ -129,7 +129,7 @@ export function DynamicOfficeRecordsPage({ officeId, officeName, module: officeM
           </ul>
         </section>
       )}
-      <div className="ws-card rp-records" style={{ padding: 4 }}>
+      <div className="card rp-records" style={{ padding: 4 }}>
         <OfficeModuleRecordsPanel
           key={reloadKey}
           officeId={officeId}

@@ -39,7 +39,7 @@ export function RowMenu({ items, label = 'More' }: { items: RowMenuItem[]; label
 
   return (
     <>
-      <button ref={button} type="button" className="btn btn--ghost ws-row-btn" aria-haspopup="menu" aria-expanded={!!at} onClick={toggle}>
+      <button ref={button} type="button" className="btn btn-default ws-row-btn" aria-haspopup="menu" aria-expanded={!!at} onClick={toggle}>
         {label}
         <Icon name="chevR" size={14} className="ws-row-chev" />
       </button>

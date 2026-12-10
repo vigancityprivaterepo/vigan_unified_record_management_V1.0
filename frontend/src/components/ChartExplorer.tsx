@@ -110,8 +110,8 @@ function Records({ base, moduleId, label }: { base: string; moduleId: string; la
     }
   }
 
-  if (error) return <div className="field-error">{error}</div>;
-  if (!data) return <span className="spinner sm" />;
+  if (error) return <div className="invalid-feedback d-block">{error}</div>;
+  if (!data) return <span className="spinner-border spinner-border-sm " />;
   if (data.total === 0) return <p className="ws-kpi-sub">No records here.</p>;
 
   const people = data.items.some((r) => r.person !== null);
@@ -121,13 +121,13 @@ function Records({ base, moduleId, label }: { base: string; moduleId: string; la
         <span style={{ fontWeight: 600 }}>{data.total.toLocaleString()} {data.total === 1 ? 'record' : 'records'}</span>
         <span style={{ flex: 1 }} />
         {canExport && (
-          <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={handleExport} disabled={exporting}>
+          <button type="button" className="btn btn-default ws-topbar-btn" onClick={handleExport} disabled={exporting}>
             <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
           </button>
         )}
       </div>
-      <div className="table-scroll">
-        <table className="table">
+      <div className="table-responsive">
+        <table className="table table-hover">
           <thead>
             <tr>
               <th>Date added</th>
@@ -177,8 +177,8 @@ function History({ widget, base, label }: { widget: DashboardWidget; base: strin
     return () => { live = false; };
   }, [base, label]);
 
-  if (error) return <div className="field-error">{error}</div>;
-  if (!data) return <span className="spinner sm" />;
+  if (error) return <div className="invalid-feedback d-block">{error}</div>;
+  if (!data) return <span className="spinner-border spinner-border-sm " />;
 
   // History follows the chart's first measure (backend widgetExploreHandlers).
   const measured = widget.measures[0]?.label ?? 'Records';
@@ -207,8 +207,8 @@ function History({ widget, base, label }: { widget: DashboardWidget; base: strin
           </div>
         </div>
       )}
-      <div className="table-scroll">
-        <table className="table">
+      <div className="table-responsive">
+        <table className="table table-hover">
           <thead>
             <tr>
               <th>Program</th><th>Records</th><th>People</th><th>First record</th><th>Latest record</th>
@@ -247,8 +247,8 @@ function Profile({ widget, base }: { widget: DashboardWidget; base: string }) {
     return () => { live = false; };
   }, [base]);
 
-  if (error) return <div className="field-error">{error}</div>;
-  if (!data) return <span className="spinner sm" />;
+  if (error) return <div className="invalid-feedback d-block">{error}</div>;
+  if (!data) return <span className="spinner-border spinner-border-sm " />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -268,8 +268,8 @@ function Profile({ widget, base }: { widget: DashboardWidget; base: string }) {
               {facts.join(' · ')}
               {p.profiled < p.records && `. The figures below read the latest ${p.profiled.toLocaleString()} records.`}
             </div>
-            <div className="table-scroll">
-              <table className="table">
+            <div className="table-responsive">
+              <table className="table table-hover">
                 <thead>
                   <tr><th>Field</th><th>Kind of data</th><th>Collected as</th><th>Filled in</th><th>Different values</th><th>Smallest to largest</th><th>Average</th></tr>
                 </thead>

@@ -40,7 +40,7 @@ export function Pagination({
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button
           type="button"
-          className="btn btn--ghost btn--sm"
+          className="btn btn-default btn-sm"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
@@ -51,7 +51,7 @@ export function Pagination({
         </span>
         <button
           type="button"
-          className="btn btn--ghost btn--sm"
+          className="btn btn-default btn-sm"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >

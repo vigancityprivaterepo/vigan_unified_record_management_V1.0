@@ -55,7 +55,7 @@ export function CoverageMatrix({ coverage, selected, onSelect }: {
                       : (
                         <span className="cov-line">
                           <span className="ov-track" aria-hidden="true"><span style={{ width: `${share}%` }} /></span>
-                          <span>{share.toFixed(0)}% <span className="muted">({b.served.toLocaleString()})</span></span>
+                          <span>{share.toFixed(0)}% <span className="text-muted">({b.served.toLocaleString()})</span></span>
                         </span>
                       )}
                   </td>

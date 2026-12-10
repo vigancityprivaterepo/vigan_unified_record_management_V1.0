@@ -21,7 +21,7 @@ export function PersonCoreFields({
   // Answers the server rejected, shown under their fields.
   errors?: FieldErrors;
 }) {
-  const msg = (k: string) => errors?.[k] ? <span className="field-error" id={`${k}-error`}>{errors[k]}</span> : null;
+  const msg = (k: string) => errors?.[k] ? <span className="invalid-feedback d-block" id={`${k}-error`}>{errors[k]}</span> : null;
   const [barangays, setBarangays] = useState<Array<{ code: string; name: string }>>([]);
   const [barangayError, setBarangayError] = useState(false);
 
@@ -41,53 +41,53 @@ export function PersonCoreFields({
 
   return (
     <div className="form-grid">
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="lname">
           Last name
         </label>
         <input
           id="lname" {...invalidProps(errors, 'lname', 'lname')}
-          className="input"
+          className="form-control"
           required
           value={value.lname}
           onChange={(e) => onChange({ lname: e.target.value })}
         />
           {msg('lname')}
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="fname">
           First name
         </label>
         <input
           id="fname" {...invalidProps(errors, 'fname', 'fname')}
-          className="input"
+          className="form-control"
           required
           value={value.fname}
           onChange={(e) => onChange({ fname: e.target.value })}
         />
           {msg('fname')}
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="mname">
           Middle name
         </label>
         <input
           id="mname" {...invalidProps(errors, 'mname', 'mname')}
-          className="input"
+          className="form-control"
           value={value.mname ?? ''}
           onChange={(e) => onChange({ mname: e.target.value })}
         />
           {msg('mname')}
       </div>
 
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="bdate">
           Birthdate
         </label>
         <input
           id="bdate" {...invalidProps(errors, 'bdate', 'bdate')}
           type="date"
-          className="input"
+          className="form-control"
           required
           value={value.bdate}
           onChange={(e) => onChange({ bdate: e.target.value })}
@@ -95,11 +95,11 @@ export function PersonCoreFields({
           {msg('bdate')}
       </div>
       {showSex && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="sex">
             Sex
           </label>
-          <select id="sex" {...invalidProps(errors, 'sex', 'sex')} className="select" value={value.sex ?? ''} onChange={(e) => onChange({ sex: e.target.value })}>
+          <select id="sex" {...invalidProps(errors, 'sex', 'sex')} className="form-control" value={value.sex ?? ''} onChange={(e) => onChange({ sex: e.target.value })}>
             <option value="" disabled>
               Select
             </option>
@@ -110,13 +110,13 @@ export function PersonCoreFields({
         </div>
       )}
       {showCivilStatus && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="civilStatus">
             Civil status
           </label>
           <input
             id="civilStatus" {...invalidProps(errors, 'civilStatus', 'civilStatus')}
-            className="input"
+            className="form-control"
             value={value.civilStatus ?? ''}
             onChange={(e) => onChange({ civilStatus: e.target.value })}
           />
@@ -125,13 +125,13 @@ export function PersonCoreFields({
       )}
 
       {showStreet && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="street">
             Street
           </label>
           <input
             id="street" {...invalidProps(errors, 'street', 'street')}
-            className="input"
+            className="form-control"
             value={value.street ?? ''}
             onChange={(e) => onChange({ street: e.target.value })}
           />
@@ -139,13 +139,13 @@ export function PersonCoreFields({
         </div>
       )}
       {showBarangay && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="brgyCode">
             Barangay
           </label>
           <select
             id="brgyCode" {...invalidProps(errors, 'brgyCode', 'brgyCode')}
-            className="select"
+            className="form-control"
             value={value.brgyCode ?? ''}
             onChange={(e) => onChange({ brgyCode: e.target.value })}
           >
@@ -159,7 +159,7 @@ export function PersonCoreFields({
             ))}
           </select>
           {msg('brgyCode')}
-          {barangayError && <span className="field-error">Couldn't load the barangay list. Reload the page to try again.</span>}
+          {barangayError && <span className="invalid-feedback d-block">Couldn't load the barangay list. Reload the page to try again.</span>}
         </div>
       )}
     </div>

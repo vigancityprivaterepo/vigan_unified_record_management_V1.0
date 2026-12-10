@@ -157,10 +157,10 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
       <div className="ws-page-head">
         <div className="ws-tile ws-tile--lg"><Icon name={moduleIcon(officeModule)} size={26} strokeWidth={1.8} /></div>
         <div className="grow"><h1>New {officeModule.name.toLowerCase()} registration</h1><p>{officeName}</p></div>
-        {onViewRecords && <button className="btn btn--ghost btn--lg" onClick={onViewRecords}>Cancel</button>}
+        {onViewRecords && <button className="btn btn-default" onClick={onViewRecords}>Cancel</button>}
       </div>
 
-      <div className="ws-card ws-stepper">
+      <div className="card ws-stepper">
         {stepNames.map((n, i) => (
           <span key={n} style={{ display: 'contents' }}>
             <span className={`ws-step${i === step && !result ? ' is-current' : ''}${i < step || result ? ' is-done' : ''}`}>
@@ -171,15 +171,15 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
         ))}
       </div>
 
-      {loadError && <div className="alert danger"><div className="body">{loadError}</div></div>}
-      {fields === null && !loadError && <span className="spinner" />}
+      {loadError && <div className="alert alert-danger"><div className="body">{loadError}</div></div>}
+      {fields === null && !loadError && <span className="spinner-border text-primary" />}
 
       {fields !== null && result && (
-        <div className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <IntakeResultCard result={result} />
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn btn--primary btn--lg" onClick={startOver}>Register another</button>
-            {onViewRecords && <button className="btn btn--ghost btn--lg" onClick={onViewRecords}>View records</button>}
+            <button className="btn btn-primary" onClick={startOver}>Register another</button>
+            {onViewRecords && <button className="btn btn-default" onClick={onViewRecords}>View records</button>}
           </div>
         </div>
       )}
@@ -189,15 +189,15 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
           <div style={{ flex: '2 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             {stepKind === 'find' && (
               <>
-                <section className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <section className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div>
                     <h2 style={{ margin: 0, fontSize: 19 }}>Search the City Citizen Registry</h2>
                   </div>
-                  <label className="input" style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, borderColor: 'var(--primary)', borderWidth: 1.5 }}>
+                  <label className="form-control" style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, borderColor: 'var(--primary)', borderWidth: 1.5 }}>
                     <Icon name="search" size={20} />
                     <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Type a last name, e.g. Domingo" style={{ border: 0, outline: 'none', flex: 1, fontSize: 17, background: 'transparent' }} autoFocus />
                   </label>
-                  {matchError && <p className="field-error" style={{ margin: 0 }}>The registry search failed, so it's not known whether this person is already registered. Try again before registering a new person.</p>}
+                  {matchError && <p className="invalid-feedback d-block" style={{ margin: 0 }}>The registry search failed, so it's not known whether this person is already registered. Try again before registering a new person.</p>}
                   {matches?.length === 0 && <p style={{ margin: 0, fontSize: 14, color: 'var(--t-muted)' }}>No one matches “{lookup}”. Check the spelling, or register a new person below.</p>}
                   {matches?.map((c) => {
                     const on = picked?.personKey === c.personKey;
@@ -214,12 +214,12 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
                   })}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 6, borderTop: '1px dashed var(--border)', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 14, color: 'var(--t-muted)', flex: 1 }}>Not in the registry yet?</span>
-                    <button type="button" className="btn btn--ghost" onClick={() => { setPicked(null); setIsNewPerson(true); setCore(EMPTY_CORE); }}>Register as a new person</button>
+                    <button type="button" className="btn btn-default" onClick={() => { setPicked(null); setIsNewPerson(true); setCore(EMPTY_CORE); }}>Register as a new person</button>
                   </div>
                 </section>
 
                 {(picked || isNewPerson) && (
-                  <section className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  <section className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <h2 style={{ margin: 0, fontSize: 19 }}>{picked ? 'Confirm their details' : 'New person'}</h2>
                     <PersonCoreFields
                       value={core}
@@ -246,15 +246,15 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
                             {householdParent ? (
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14 }}>
                                 <span>Household head: <strong>{householdParent.personLname}, {householdParent.personFname}</strong></span>
-                                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setHouseholdParent(null)}>Change</button>
+                                <button type="button" className="btn btn-default btn-sm" onClick={() => setHouseholdParent(null)}>Change</button>
                               </div>
                             ) : (
                               <CitizenPicker search={(q) => api.officeCitizenSearch(officeId, q)} onSelect={setHouseholdParent} placeholder="Search for the head of household..." />
                             )}
                             {householdParent && (
-                              <div className="field">
+                              <div className="form-group">
                                 <label className="field-label" htmlFor="household-relation">Relation to head</label>
-                                <input id="household-relation" className="input" placeholder="e.g. Child" value={householdRelation} onChange={(e) => setHouseholdRelation(e.target.value)} />
+                                <input id="household-relation" className="form-control" placeholder="e.g. Child" value={householdRelation} onChange={(e) => setHouseholdRelation(e.target.value)} />
                               </div>
                             )}
                           </div>
@@ -267,7 +267,7 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
             )}
 
             {stepKind === 'details' && (
-              <section className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <section className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                 <div>
                   <h2 style={{ margin: 0, fontSize: 19 }}>{officeModule.name} details</h2>
                   {collectsPerson && <p style={{ margin: '6px 0 0', color: 'var(--t-muted)', fontSize: 14 }}>For {personLine}</p>}
@@ -289,7 +289,7 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
             )}
 
             {stepKind === 'review' && (
-              <section className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <section className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                 <h2 style={{ margin: 0, fontSize: 19 }}>Check everything before saving</h2>
                 {collectsPerson && (
                   <div className="ws-soft" style={{ display: 'flex', gap: 14, alignItems: 'center', padding: 16, borderRadius: 'var(--r-lg)' }}>
@@ -311,22 +311,22 @@ export function DynamicOfficeIntakePage({ officeId, officeName, module: officeMo
                     })}
                   </div>
                 )}
-                {error && <div className="alert danger"><div className="body">{error}</div></div>}
+                {error && <div className="alert alert-danger"><div className="body">{error}</div></div>}
               </section>
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              {step > 0 && <button type="button" className="btn btn--ghost btn--lg" onClick={() => setStep(step - 1)}><Icon name="arrowL" size={16} />Back</button>}
+              {step > 0 && <button type="button" className="btn btn-default" onClick={() => setStep(step - 1)}><Icon name="arrowL" size={16} />Back</button>}
               <span style={{ flex: 1, fontSize: 14, color: 'var(--t-muted)', minWidth: 160 }}>
                 {`Step ${step + 1} of ${stepNames.length}`}
               </span>
               <button
                 type="button"
-                className="btn btn--primary btn--lg"
+                className="btn btn-primary"
                 disabled={!canContinue}
                 onClick={() => (stepKind === 'review' ? handleSubmit() : setStep(step + 1))}
               >
-                {submitting && <span className="spinner sm" />}
+                {submitting && <span className="spinner-border spinner-border-sm " />}
                 {stepKind === 'review' ? (submitting ? 'Saving…' : 'Save') : 'Continue'}
                 {stepKind !== 'review' && <Icon name="arrowR" size={16} />}
               </button>

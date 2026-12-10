@@ -129,7 +129,7 @@ export function HouseholdsPage({ initialQuery = '' }: { initialQuery?: string } 
           <h1>Households</h1>
         </div>
         {canEdit && (
-          <button className="btn btn--primary btn--lg" onClick={() => setCreating(true)}>
+          <button className="btn btn-primary" onClick={() => setCreating(true)}>
             <Icon name="plus" size={16} strokeWidth={2.4} />
             Create household
           </button>
@@ -137,7 +137,7 @@ export function HouseholdsPage({ initialQuery = '' }: { initialQuery?: string } 
       </div>
 
       {error && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="body">{error}</div>
         </div>
       )}
@@ -149,10 +149,10 @@ export function HouseholdsPage({ initialQuery = '' }: { initialQuery?: string } 
         </Modal>
       )}
 
-      {households === null && <span className="spinner" />}
+      {households === null && <span className="spinner-border text-primary" />}
 
       {households && (
-        <div className="ws-card ws-fill-card">
+        <div className="card ws-fill-card">
             <div style={{ padding: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 12px', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', color: 'var(--t-muted)' }}>
                 <Icon name="search" size={16} />
@@ -286,7 +286,7 @@ function LivingConditions({
   }
 
   return (
-    <div className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ flex: 1 }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>Living conditions</h2>
@@ -299,7 +299,7 @@ function LivingConditions({
         {!draft && canEdit && (
           <button
             type="button"
-            className="btn btn--ghost ws-topbar-btn"
+            className="btn btn-default ws-topbar-btn"
             style={{ height: 36 }}
             onClick={() => setDraft(Object.fromEntries(fields.map((f) => [f.key, profile?.values[f.key] ?? null])))}
           >
@@ -330,9 +330,9 @@ function LivingConditions({
           <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="ws-hh-profile-form">
               {fields.map((f) => (
-                <div key={f.key} className="field">
+                <div key={f.key} className="form-group">
                   <label className="field-label" htmlFor={`hh-${f.key}`}>{f.label}</label>
-                  <select id={`hh-${f.key}`} className="select" value={draft[f.key] ?? ''} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value || null })}>
+                  <select id={`hh-${f.key}`} className="form-control" value={draft[f.key] ?? ''} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value || null })}>
                     <option value="">Not recorded</option>
                     {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
@@ -340,8 +340,8 @@ function LivingConditions({
               ))}
             </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn--ghost" disabled={saving} onClick={() => setDraft(null)}>Cancel</button>
-              <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+              <button type="button" className="btn btn-default" disabled={saving} onClick={() => setDraft(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
             </div>
           </form>
         </Modal>
@@ -412,7 +412,7 @@ function HouseholdPanel({
   }
 
   if (!detail) {
-    return <div className="ws-card ws-card--pad"><span className="spinner" /></div>;
+    return <div className="card card-body"><span className="spinner-border text-primary" /></div>;
   }
 
   const everyone = [detail.head, ...detail.members];
@@ -463,7 +463,7 @@ function HouseholdPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-      <div className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <span className="ws-tile ws-tile--lg" style={{ background: '#1B2230' }}><Icon name="home" size={24} /></span>
           <div style={{ flex: 1, minWidth: 200 }}>
@@ -484,10 +484,10 @@ function HouseholdPanel({
       <LivingConditions headPersonKey={household.personKey} householdName={`${household.personLname} household`} profile={detail.profile} fields={detail.profileFields} onSaved={onChanged} onError={onError} />
 
       {detail.assistance.length > 0 && (
-        <div className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>Assistance received</h2>
-          <div className="table-scroll">
-            <table className="table">
+          <div className="table-responsive">
+            <table className="table table-hover">
               <thead><tr><th>Date</th><th>Program</th><th>Given to</th><th className="as-num">Value</th></tr></thead>
               <tbody>
                 {detail.assistance.map((a) => (
@@ -507,11 +507,11 @@ function HouseholdPanel({
         </div>
       )}
 
-      <div className="ws-card ws-card--pad" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
           <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Family tree</h2>
           {canEdit && (
-            <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} onClick={() => setAddingMember(true)}>
+            <button type="button" className="btn btn-default ws-topbar-btn" style={{ height: 36 }} onClick={() => setAddingMember(true)}>
               <Icon name="plus" size={15} />
               Add member
             </button>

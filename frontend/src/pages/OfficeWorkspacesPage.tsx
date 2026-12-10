@@ -40,18 +40,18 @@ export function OfficeWorkspacesPage({ onNavigate, initialQuery = '' }: { onNavi
       </div>
 
       {error && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="body">{error}</div>
         </div>
       )}
-      {offices === null && !error && <span className="spinner" />}
-      {offices && shown.length === 0 && <div className="ws-card ws-card--pad" style={{ color: 'var(--t-muted)' }}>No office matches “{q}”.</div>}
+      {offices === null && !error && <span className="spinner-border text-primary" />}
+      {offices && shown.length === 0 && <div className="card card-body" style={{ color: 'var(--t-muted)' }}>No office matches “{q}”.</div>}
 
       <div className="ws-ws-grid">
         {shown.map((o) => {
           const { hue, icon } = officeAppearance(o);
           return (
-            <button key={o.id} type="button" className="ws-card ws-ws-card" onClick={() => onNavigate?.(`office:${o.id}`)}>
+            <button key={o.id} type="button" className="card ws-ws-card" onClick={() => onNavigate?.(`office:${o.id}`)}>
               <span className="ws-tile" style={{ background: officeColor(hue, 'acc') }}>
                 <Icon name={icon} size={24} strokeWidth={1.8} />
               </span>

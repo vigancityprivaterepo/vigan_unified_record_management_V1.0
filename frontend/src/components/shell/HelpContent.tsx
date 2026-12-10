@@ -6,8 +6,8 @@ import type { OfficeModule, StaffRole } from '@/lib/api';
 type Item = [string, string];
 
 const OFFICE_BASE: Item[] = [
-  ['Home', 'The main button registers into your office’s main program, with search next to it. Follow up lists what needs action, one line each with View list. Recently added shows the latest records. Each program or module, with its count, is under Programs / Modules in the sidebar.'],
-  ['Register someone', 'Use the main button on Home, or open a program or module under Programs / Modules and use its New registration button. Step 1 checks the city registry for the person first, so nobody gets entered twice.'],
+  ['Dashboard', 'One colored box per program or module, with its record count: Open records goes to its list. Follow up lists what needs action, one line each with View list. Search is at the top of the screen.'],
+  ['Register someone', 'Open the program or module under Programs / Modules and use its New registration button. Step 1 checks the city registry for the person first, so nobody gets entered twice.'],
   ['Status', '“Matched to a resident” means the person was already in the city registry. “New resident” means this registration added them. “Admin checking” means the name was close to someone else’s and the administrator will decide. “Needs matching” means the record is not yet tied to a resident: use Link to registry.'],
   ['Find a record', 'Use the search box at the top, or open Records and filter by status.'],
   ['Follow up on a program', 'Each program’s page shows Follow up above its records: records not yet tied to a resident (with Link to registry where the program allows it) and the Program gaps lists for that program, each with View list.'],

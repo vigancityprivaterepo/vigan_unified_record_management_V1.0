@@ -26,16 +26,16 @@ export function HeritageZonePage() {
       <div className="ws-page-head" style={{ alignItems: 'flex-end' }}>
         <div className="grow">
           <h1>Heritage zone</h1>        </div>
-        {d && <button type="button" className="btn btn--ghost btn--lg" onClick={() => setChoosing(true)}>Choose barangays</button>}
+        {d && <button type="button" className="btn btn-default" onClick={() => setChoosing(true)}>Choose barangays</button>}
       </div>
       {error != null && <LoadError what="the heritage zone" error={error} onRetry={reload} />}
-      {error == null && !d && <span className="spinner" />}
+      {error == null && !d && <span className="spinner-border text-primary" />}
       {d && (
         <>
           {d.barangays.length === 0 ? (
             <div className="ws-note hz-empty">
               <span>No barangays are marked as heritage zone yet, so businesses are not counted. Only permits and clearances whose own record says “in the heritage zone” appear below.</span>
-              <button type="button" className="btn btn--primary" onClick={() => setChoosing(true)}>Choose barangays</button>
+              <button type="button" className="btn btn-primary" onClick={() => setChoosing(true)}>Choose barangays</button>
             </div>
           ) : (
             <p className="ws-kpi-sub" style={{ margin: 0 }}>Heritage-zone barangays: {d.barangays.map((b) => b.name).join(', ')}.</p>
@@ -69,7 +69,7 @@ export function HeritageZonePage() {
 
 function Kpi({ label, value, sub }: { label: string; value: number; sub: string }) {
   return (
-    <div className="ws-card ws-kpi">
+    <div className="card ws-kpi">
       <span className="ws-kpi-label">{label}</span>
       <span className="ws-kpi-value">{value.toLocaleString()}</span>
       <span className="ws-kpi-sub">{sub}</span>
@@ -80,7 +80,7 @@ function Kpi({ label, value, sub }: { label: string; value: number; sub: string 
 function List({ title, rows, empty }: { title: string; rows: Array<{ name: string; count: number; note?: string }>; empty: string }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
-    <section className="ws-card ws-card--pad ws-stack-y">
+    <section className="card card-body ws-stack-y">
       <h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2>
       {rows.length === 0 && <p style={{ margin: 0, color: 'var(--t-muted)' }}>{empty}</p>}
       <div>
@@ -125,10 +125,10 @@ function ChooseBarangays({ all, chosen, onSaved, onCancel }: {
             onChange={(on) => setPicked((p) => (on ? [...p, b.code] : p.filter((c) => c !== b.code)))} />
         ))}
       </div>
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="button" className="btn btn--primary" disabled={saving} onClick={save}>{saving ? 'Saving...' : `Save ${picked.length} ${picked.length === 1 ? 'barangay' : 'barangays'}`}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>{saving ? 'Saving...' : `Save ${picked.length} ${picked.length === 1 ? 'barangay' : 'barangays'}`}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );

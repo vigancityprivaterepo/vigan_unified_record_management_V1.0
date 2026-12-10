@@ -115,18 +115,18 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
         <button type="button" className="ws-back" onClick={close}>
           <Icon name="arrowL" size={16} /> All offices
         </button>
-        {error && <div className="alert danger"><div className="body">{error}</div></div>}
+        {error && <div className="alert alert-danger"><div className="body">{error}</div></div>}
         <div className="ws-page-head">
           <span className="ws-tile" style={{ background: officeColor(hue, 'acc') }}><Icon name={icon} size={24} strokeWidth={1.8} /></span>
           <div className="grow">
             <h1>{managing.name}</h1>
             <p>{managing.isActive ? 'Active' : 'Deactivated'} · {programs.length} {programs.length === 1 ? 'program' : 'programs'} · {managing.activeStaffCount ?? 0} active staff</p>
           </div>
-          {onNavigate && <button type="button" className="btn btn--ghost" onClick={() => onNavigate(`office:${managing.id}`)}>Open workspace</button>}
-          <button type="button" className="btn btn--ghost" disabled={busyId === managing.id} onClick={() => handleToggleActive(managing)}>
+          {onNavigate && <button type="button" className="btn btn-default" onClick={() => onNavigate(`office:${managing.id}`)}>Open workspace</button>}
+          <button type="button" className="btn btn-default" disabled={busyId === managing.id} onClick={() => handleToggleActive(managing)}>
             {managing.isActive ? 'Deactivate' : 'Reactivate'}
           </button>
-          <button type="button" className="btn btn--ghost" style={{ color: 'var(--danger)' }} disabled={busyId === managing.id} onClick={() => handleDelete(managing)}>
+          <button type="button" className="btn btn-default" style={{ color: 'var(--danger)' }} disabled={busyId === managing.id} onClick={() => handleDelete(managing)}>
             Delete
           </button>
         </div>
@@ -135,7 +135,7 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
             <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'is-on' : ''} onClick={() => setSection(key)}>{label}</button>
           ))}
         </div>
-        <div className="ws-card ws-card--pad">
+        <div className="card card-body">
           {section === 'details' && <OfficeDetailsEditor key={managing.id} office={managing} onSaved={load} />}
           {section === 'programs' && <OfficeModulesSection office={managing} />}
           {section === 'appearance' && <OfficeAppearanceEditor office={managing} offices={offices ?? []} onSaved={() => load()} />}
@@ -151,20 +151,20 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
         <div className="grow">
           <h1>Offices</h1>
         </div>
-        <button className="btn btn--primary btn--lg" onClick={() => setCreating(true)}>
+        <button className="btn btn-primary" onClick={() => setCreating(true)}>
           <Icon name="plus" size={16} strokeWidth={2.4} />
           Create office
         </button>
       </div>
 
       {error && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="body">{error}</div>
         </div>
       )}
 
-      {offices === null && <span className="spinner" />}
-      {offices?.length === 0 && <div className="ws-card ws-card--pad" style={{ color: 'var(--t-muted)' }}>No offices yet.</div>}
+      {offices === null && <span className="spinner-border text-primary" />}
+      {offices?.length === 0 && <div className="card card-body" style={{ color: 'var(--t-muted)' }}>No offices yet.</div>}
 
       {offices && offices.length > 8 && (
         <div className="ws-list-search">
@@ -184,7 +184,7 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
             const { hue, icon } = officeAppearance(o);
             const short = shortName(o.name);
             return (
-              <div key={o.id} className="ws-card ws-office-card" style={{ opacity: o.isActive ? 1 : 0.75 }}>
+              <div key={o.id} className="card ws-office-card" style={{ opacity: o.isActive ? 1 : 0.75 }}>
                 <div className="ws-office-head" style={{ background: officeColor(hue, 'soft'), borderBottomColor: officeColor(hue, 'line') }}>
                   <span className="ws-tile" style={{ background: officeColor(hue, 'acc') }}>
                     <Icon name={icon} size={24} strokeWidth={1.8} />
@@ -209,12 +209,12 @@ export function AllOfficesPage({ onNavigate }: { onNavigate?: (tab: AdminTab, fi
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
                     {onNavigate && (
-                      <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={() => onNavigate(`office:${o.id}`)}>Open records</button>
+                      <button type="button" className="btn btn-default ws-topbar-btn" onClick={() => onNavigate(`office:${o.id}`)}>Open records</button>
                     )}
                     {onNavigate && (
-                      <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={() => onNavigate('settings:staff', o.id)}>Staff</button>
+                      <button type="button" className="btn btn-default ws-topbar-btn" onClick={() => onNavigate('settings:staff', o.id)}>Staff</button>
                     )}
-                    <button type="button" className="btn btn--ghost ws-topbar-btn" onClick={() => { setSection('details'); setManagingId(o.id); }}>
+                    <button type="button" className="btn btn-default ws-topbar-btn" onClick={() => { setSection('details'); setManagingId(o.id); }}>
                       <Icon name="sliders" size={15} />
                       Manage
                     </button>
@@ -246,12 +246,10 @@ function OfficeDetailsEditor({ office, onSaved }: { office: Office; onSaved: () 
   const [name, setName] = useState(office.name);
   const [description, setDescription] = useState(office.description ?? '');
   const [short, setShort] = useState(office.shortName ?? '');
-  const [main, setMain] = useState(office.homeMainModuleId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = name.trim() !== office.name || description.trim() !== (office.description ?? '') || short.trim() !== (office.shortName ?? '')
-    || main !== (office.homeMainModuleId ?? '');
+  const dirty = name.trim() !== office.name || description.trim() !== (office.description ?? '') || short.trim() !== (office.shortName ?? '');
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -259,7 +257,7 @@ function OfficeDetailsEditor({ office, onSaved }: { office: Office; onSaved: () 
     setSaved(false);
     setSaving(true);
     try {
-      await api.updateOffice(office.id, { name: name.trim(), description: description.trim() || null, shortName: short.trim() || null, homeMainModuleId: main || null });
+      await api.updateOffice(office.id, { name: name.trim(), description: description.trim() || null, shortName: short.trim() || null });
       setSaved(true);
       onSaved();
     } catch (err) {
@@ -271,41 +269,33 @@ function OfficeDetailsEditor({ office, onSaved }: { office: Office; onSaved: () 
 
   return (
     <form onSubmit={handleSave} className="form-grid">
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor={`office-name-${office.id}`}>Office name</label>
-        <input id={`office-name-${office.id}`} className="input" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} required maxLength={120} />
+        <input id={`office-name-${office.id}`} className="form-control" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} required maxLength={120} />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor={`office-short-${office.id}`}>Short name</label>
         <input
           id={`office-short-${office.id}`}
-          className="input"
+          className="form-control"
           value={short}
           onChange={(e) => { setShort(e.target.value); setSaved(false); }}
           maxLength={20}
           placeholder="e.g. CENRO"
         />
-        <span className="field-hint">Shown in the sidebar, cards and charts. Leave empty to use the name.</span>
+        <span className="form-text text-muted">Shown in the sidebar, cards and charts. Leave empty to use the name.</span>
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor={`office-slug-${office.id}`}>Identifier</label>
-        <input id={`office-slug-${office.id}`} className="input mono" value={office.slug} disabled title="The identifier is permanent and can't be changed" />
+        <input id={`office-slug-${office.id}`} className="form-control mono" value={office.slug} disabled title="The identifier is permanent and can't be changed" />
       </div>
-      <div className="field">
-        <label className="field-label" htmlFor={`office-main-${office.id}`}>Main action on Home</label>
-        <select id={`office-main-${office.id}`} className="select" value={main} onChange={(e) => { setMain(e.target.value); setSaved(false); }}>
-          <option value="">{(office.modules?.length ?? 0) > 1 ? 'Ask which program' : 'The office\u2019s program'}</option>
-          {office.modules?.map((m) => <option key={m.id} value={m.id}>New {m.name} record</option>)}
-        </select>
-        <span className="field-hint">The one main button on the office’s Home page.</span>
-      </div>
-      <div className="field span-2">
+      <div className="form-group span-2">
         <label className="field-label" htmlFor={`office-desc-${office.id}`}>Description</label>
-        <input id={`office-desc-${office.id}`} className="input" value={description} onChange={(e) => { setDescription(e.target.value); setSaved(false); }} maxLength={500} />
+        <input id={`office-desc-${office.id}`} className="form-control" value={description} onChange={(e) => { setDescription(e.target.value); setSaved(false); }} maxLength={500} />
       </div>
-      {error && <div className="field-error span-2">{error}</div>}
+      {error && <div className="invalid-feedback d-block span-2">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving || !dirty || !name.trim()}>
+        <button type="submit" className="btn btn-primary" disabled={saving || !dirty || !name.trim()}>
           {saving ? 'Saving...' : 'Save details'}
         </button>
         {saved && <span style={{ fontSize: 13, color: 'var(--success)', alignSelf: 'center' }}>Saved</span>}
@@ -347,7 +337,7 @@ function OfficeAppearanceEditor({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="body">{error}</div>
         </div>
       )}
@@ -362,7 +352,7 @@ function OfficeAppearanceEditor({
         }}
       />
       <div>
-        <button type="button" className="btn btn--primary" disabled={saving} onClick={handleSave}>
+        <button type="button" className="btn btn-primary" disabled={saving} onClick={handleSave}>
           {saving ? 'Saving...' : 'Save appearance'}
         </button>
       </div>
@@ -439,7 +429,7 @@ function OfficeModulesSection({ office }: { office: Office }) {
   return (
     <>
       {error && (
-          <div className="alert danger" style={{ marginBottom: 16 }}>
+          <div className="alert alert-danger" style={{ marginBottom: 16 }}>
             <div className="ico">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="12" r="9" />
@@ -452,15 +442,15 @@ function OfficeModulesSection({ office }: { office: Office }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <span style={{ flex: 1, fontSize: 14, color: 'var(--t-muted)' }}>Each program has its own registration form and records list.</span>
-          <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Add program</button>
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Add program</button>
         </div>
 
-        {modules === null && <span className="spinner" />}
+        {modules === null && <span className="spinner-border text-primary" />}
         {modules?.length === 0 && <p style={{ fontSize: 13, color: 'var(--t-muted)' }}>No programs yet.</p>}
 
         {modules && modules.length > 0 && (
-          <div className="table-scroll">
-            <table className="table">
+          <div className="table-responsive">
+            <table className="table table-hover">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -476,11 +466,11 @@ function OfficeModulesSection({ office }: { office: Office }) {
                     <td className="mono">{m.slug}</td>
                     <td>
                       {!m.collectPersonInfo ? (
-                        <span className="tag t-inactive">Not a person</span>
+                        <span className="badge badge-danger">Not a person</span>
                       ) : m.requiresCitizenLink ? (
-                        <span className="tag t-active">A Vigan resident</span>
+                        <span className="badge badge-success">A Vigan resident</span>
                       ) : (
-                        <span className="tag t-inactive">A person, link optional</span>
+                        <span className="badge badge-danger">A person, link optional</span>
                       )}
                     </td>
                     <td style={{ textAlign: 'right' }}>
@@ -501,19 +491,19 @@ function OfficeModulesSection({ office }: { office: Office }) {
       {adding && (
         <Modal title="Add program" eyebrow={office.name} onClose={() => setAdding(false)}>
           <form onSubmit={handleCreate} className="form-grid">
-            <div className="field">
+            <div className="form-group">
               <label className="field-label" htmlFor="module-name">
                 Program name
               </label>
-              <input id="module-name" className="input" value={name} onChange={(e) => handleNameChange(e.target.value)} required />
+              <input id="module-name" className="form-control" value={name} onChange={(e) => handleNameChange(e.target.value)} required />
             </div>
-            <div className="field">
+            <div className="form-group">
               <label className="field-label" htmlFor="module-slug">
                 Identifier
               </label>
               <input
                 id="module-slug"
-                className="input mono"
+                className="form-control mono"
                 value={slug}
                 onChange={(e) => {
                   setSlugTouched(true);
@@ -523,8 +513,8 @@ function OfficeModulesSection({ office }: { office: Office }) {
               />
             </div>
             <RecordSubjectPicker name="module-subject" value={subject} onChange={setSubject} />
-            <div className="field span-2" style={{ justifyContent: 'flex-end' }}>
-              <button type="submit" className="btn btn--primary" disabled={creating}>
+            <div className="form-group span-2" style={{ justifyContent: 'flex-end' }}>
+              <button type="submit" className="btn btn-primary" disabled={creating}>
                 {creating ? 'Adding...' : 'Add program'}
               </button>
             </div>
@@ -610,7 +600,7 @@ function ModuleCoreFieldsEditor({
 
   
   function saveStatus(key: string) {
-    if (savingKey === key) return <span className="spinner sm" style={{ marginLeft: 8 }} />;
+    if (savingKey === key) return <span className="spinner-border spinner-border-sm " style={{ marginLeft: 8 }} />;
     if (savedKey === key) {
       return (
         <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--success)' }}>Saved</span>
@@ -703,11 +693,11 @@ function ModuleCoreFieldsEditor({
             {saveStatus('givesAssistance')}
           </label>
           {current.givesAssistance && (
-            <div className="field">
+            <div className="form-group">
               <label className="field-label" htmlFor={`amount-${current.id}`}>Field holding the value in pesos {saveStatus('assistanceAmountKey')}</label>
               <select
                 id={`amount-${current.id}`}
-                className="select"
+                className="form-control"
                 value={current.assistanceAmountKey ?? ''}
                 disabled={savingKey !== null}
                 onChange={(e) => save('assistanceAmountKey', { assistanceAmountKey: e.target.value || null })}
@@ -719,7 +709,7 @@ function ModuleCoreFieldsEditor({
           )}
         </>
       )}
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
     </div>
   );
 }
@@ -792,7 +782,7 @@ function ModuleFieldsSection({ office, officeModule }: { office: Office; officeM
       </p>
 
       {error && (
-        <div className="alert danger" style={{ marginBottom: 16 }}>
+        <div className="alert alert-danger" style={{ marginBottom: 16 }}>
           <div className="ico">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="9" />
@@ -804,19 +794,19 @@ function ModuleFieldsSection({ office, officeModule }: { office: Office; officeM
       )}
 
       <form onSubmit={handleAddField} className="form-grid" style={{ marginBottom: 20 }}>
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="field-label">
             Field label
           </label>
-          <input id="field-label" className="input" value={label} onChange={(e) => setLabel(e.target.value)} required />
+          <input id="field-label" className="form-control" value={label} onChange={(e) => setLabel(e.target.value)} required />
         </div>
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="field-type">
             Field type
           </label>
           <select
             id="field-type"
-            className="select"
+            className="form-control"
             value={fieldType}
             onChange={(e) => setFieldType(e.target.value as OfficeFieldType)}
           >
@@ -828,13 +818,13 @@ function ModuleFieldsSection({ office, officeModule }: { office: Office; officeM
           </select>
         </div>
         {(fieldType === 'SELECT' || fieldType === 'MULTISELECT') && (
-          <div className="field span-2">
+          <div className="form-group span-2">
             <label className="field-label" htmlFor="field-options">
               {fieldType === 'SELECT' ? 'Dropdown' : 'Multi-select'} options (comma-separated)
             </label>
             <input
               id="field-options"
-              className="input"
+              className="form-control"
               placeholder="e.g. New, Renewal"
               value={optionsText}
               onChange={(e) => setOptionsText(e.target.value)}
@@ -842,26 +832,26 @@ function ModuleFieldsSection({ office, officeModule }: { office: Office; officeM
             />
           </div>
         )}
-        <div className="field" style={{ justifyContent: 'flex-end' }}>
+        <div className="form-group" style={{ justifyContent: 'flex-end' }}>
           <label className="check">
             <input type="checkbox" checked={isRequired} onChange={(e) => setIsRequired(e.target.checked)} />
             <span className="box" />
             Required
           </label>
         </div>
-        <div className="field" style={{ justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn btn--primary" disabled={creating}>
+        <div className="form-group" style={{ justifyContent: 'flex-end' }}>
+          <button type="submit" className="btn btn-primary" disabled={creating}>
             {creating ? 'Adding...' : 'Add field'}
           </button>
         </div>
       </form>
 
-      {fields === null && <span className="spinner" />}
+      {fields === null && <span className="spinner-border text-primary" />}
       {fields?.length === 0 && <p style={{ fontSize: 13, color: 'var(--t-muted)' }}>No extra fields yet.</p>}
 
       {fields && fields.length > 0 && (
-        <div className="table-scroll">
-          <table className="table">
+        <div className="table-responsive">
+          <table className="table table-hover">
             <thead>
               <tr>
                 <th>Label</th>
@@ -877,7 +867,7 @@ function ModuleFieldsSection({ office, officeModule }: { office: Office; officeM
                   <td className="cell-name">{f.label}</td>
                   <td>{FIELD_TYPE_LABELS[f.fieldType]}</td>
                   <td>{f.options.length > 0 ? f.options.join(', ') : '--'}</td>
-                  <td>{f.isRequired ? <span className="tag t-active">Yes</span> : <span className="tag t-inactive">No</span>}</td>
+                  <td>{f.isRequired ? <span className="badge badge-success">Yes</span> : <span className="badge badge-danger">No</span>}</td>
                   <td style={{ textAlign: 'right' }}>
                     <IconButton label="Remove" icon={TRASH_ICON} danger disabled={busyId === f.id} onClick={() => handleDeleteField(f.id)} />
                   </td>

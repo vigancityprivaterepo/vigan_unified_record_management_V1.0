@@ -9,7 +9,7 @@ import type { DeathEffects, IntakeResult } from '@/lib/api';
 // link needs attention" read as two separate facts.
 function HouseholdLinkWarning({ message }: { message: string }) {
   return (
-    <div className="alert" style={{ marginTop: 8 }}>
+    <div className="alert alert-light border" style={{ marginTop: 8 }}>
       <div className="ico">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="9" />
@@ -32,7 +32,7 @@ function DeathEffectsNote({ effects }: { effects: DeathEffects }) {
     'No longer shown in the Citizens list. The death record stays in this program.',
   ].filter(Boolean);
   return (
-    <div className="alert" style={{ marginTop: 8 }}>
+    <div className="alert alert-light border" style={{ marginTop: 8 }}>
       <div className="ico">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="9" />
@@ -51,7 +51,7 @@ export function IntakeResultCard({ result }: { result: IntakeResult }) {
   if (result.status === 'created') {
     return (
       <>
-        <div className="alert success">
+        <div className="alert alert-success">
           <div className="ico">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M20 6 9 17l-5-5" />
@@ -75,7 +75,7 @@ export function IntakeResultCard({ result }: { result: IntakeResult }) {
   if (result.status === 'matched') {
     return (
       <>
-        <div className="alert info">
+        <div className="alert alert-info">
           <div className="ico">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 12l2 2 4-4" />
@@ -99,7 +99,7 @@ export function IntakeResultCard({ result }: { result: IntakeResult }) {
 
   if (result.status === 'recorded_no_citizen_link') {
     return (
-      <div className="alert">
+      <div className="alert alert-light border">
         <div className="ico">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="12" cy="12" r="9" />
@@ -120,7 +120,7 @@ export function IntakeResultCard({ result }: { result: IntakeResult }) {
 
   if (result.status === 'recorded') {
     return (
-      <div className="alert success">
+      <div className="alert alert-success">
         <div className="ico">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M20 6 9 17l-5-5" />
@@ -142,11 +142,11 @@ export function IntakeResultCard({ result }: { result: IntakeResult }) {
 
   return (
     <div className="card">
-      <div className="card-head">
+      <div className="card-header">
         <div className="card-title-wrap">
           <h3 className="card-title">Waiting for the administrator's review</h3>
         </div>
-        <span className="badge warning">Needs review</span>
+        <span className="badge badge-warning">Needs review</span>
       </div>
       <p style={{ fontSize: 13, color: 'var(--t-muted)', marginTop: 0 }}>
         Possible duplicates found. Nothing was saved yet. The administrator will decide in Duplicate review

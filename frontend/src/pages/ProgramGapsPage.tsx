@@ -53,19 +53,19 @@ export function ProgramGapsPage({ officeId }: { officeId?: string } = {}) {
   return (
     <div className="ov">
       <PageHead title="Program gaps" sub={barangayName ? `${barangayName} only` : 'All barangays'}>
-        <select className="select" style={{ width: 'auto', minWidth: 200 }} aria-label="Filter by barangay" value={barangayCode} onChange={(e) => setBarangayCode(e.target.value)}>
+        <select className="form-control" style={{ width: 'auto', minWidth: 200 }} aria-label="Filter by barangay" value={barangayCode} onChange={(e) => setBarangayCode(e.target.value)}>
           <option value="">All barangays</option>
           {barangays.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
         {!officeId && access.edit && (
-          <button type="button" className="btn btn--ghost btn--lg" onClick={() => setManaging(true)}>
+          <button type="button" className="btn btn-default" onClick={() => setManaging(true)}>
             <Icon name="sliders" size={18} /> Manage rules
           </button>
         )}
       </PageHead>
 
       {loadError != null && <LoadError what="program gaps" error={loadError} onRetry={reload} />}
-      {loadError == null && !data && <span className="spinner" />}
+      {loadError == null && !data && <span className="spinner-border text-primary" />}
 
       {data && (
         <>
@@ -222,7 +222,7 @@ function GapPeopleModal({ officeId, canExport, canPrint, rule, barangayCode, bar
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <strong>{result ? `${result.total.toLocaleString()} ${result.total === 1 ? 'person' : 'people'}` : ''}</strong>
           {tracks && (
-            <select className="select" style={{ width: 'auto' }} aria-label="Show by outreach result" value={show} onChange={(e) => { setShow(e.target.value as OutreachFilter | ''); setPage(1); }}>
+            <select className="form-control" style={{ width: 'auto' }} aria-label="Show by outreach result" value={show} onChange={(e) => { setShow(e.target.value as OutreachFilter | ''); setPage(1); }}>
               <option value="">Everyone on the list</option>
               <option value="todo">Not yet contacted</option>
               <option value="done">Contacted</option>
@@ -230,19 +230,19 @@ function GapPeopleModal({ officeId, canExport, canPrint, rule, barangayCode, bar
             </select>
           )}
           <span style={{ flex: 1 }} />
-          {canPrint && <button type="button" className="btn btn--ghost" onClick={() => setPrinting(true)} disabled={!result?.total}>Print list</button>}
+          {canPrint && <button type="button" className="btn btn-default" onClick={() => setPrinting(true)} disabled={!result?.total}>Print list</button>}
           {canExport && (
-            <button type="button" className="btn btn--ghost" onClick={handleExport} disabled={exporting || !result?.total}>
+            <button type="button" className="btn btn-default" onClick={handleExport} disabled={exporting || !result?.total}>
               <Icon name="download" size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
             </button>
           )}
         </div>
-        {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
+        {exportError && <div className="alert alert-danger"><div className="body">{exportError}</div></div>}
         {error != null && <LoadError what="this list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-        {error == null && !result && <span className="spinner" />}
+        {error == null && !result && <span className="spinner-border text-primary" />}
         {result && (
-          <div className="table-scroll">
-            <table className="table">
+          <div className="table-responsive">
+            <table className="table table-hover">
               <thead>
                 <tr><th>Name</th><th>Age</th><th>Sex</th><th>Barangay</th>{rule.sourcePrograms.length > 0 && <th>Found in</th>}{tracks && <th>Outreach</th>}</tr>
               </thead>
@@ -257,13 +257,13 @@ function GapPeopleModal({ officeId, canExport, canPrint, rule, barangayCode, bar
                     {tracks && !marks && <td>{p.outreach ? OUTREACH.find(([key]) => key === p.outreach!.status)?.[1] : 'Not yet contacted'}</td>}
                     {marks && (
                       <td style={{ minWidth: 230 }}>
-                        <select className="select" aria-label={`Outreach result for ${p.name}`} value={p.outreach?.status ?? ''} disabled={savingKey === p.personKey}
+                        <select className="form-control" aria-label={`Outreach result for ${p.name}`} value={p.outreach?.status ?? ''} disabled={savingKey === p.personKey}
                           onChange={(e) => mark(p, (e.target.value || null) as OutreachStatus | null, p.outreach?.note ?? null)}>
                           <option value="">Not yet contacted</option>
                           {OUTREACH.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                         </select>
                         {p.outreach && (
-                          <input className="input" style={{ marginTop: 6 }} aria-label={`Note for ${p.name}`} placeholder={`Note (marked ${p.outreach.on})`} maxLength={300}
+                          <input className="form-control" style={{ marginTop: 6 }} aria-label={`Note for ${p.name}`} placeholder={`Note (marked ${p.outreach.on})`} maxLength={300}
                             defaultValue={p.outreach.note ?? ''} key={`${p.personKey}-${p.outreach.status}`}
                             onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (p.outreach?.note ?? null)) void mark(p, p.outreach!.status, v); }} />
                         )}
@@ -311,7 +311,7 @@ function CallSheet({ officeId, rule, barangayCode, barangayName, show, onDone }:
   if (error) {
     return (
       <Modal title="Could not print" onClose={onDone}>
-        <div className="alert danger"><div className="body">{error}</div></div>
+        <div className="alert alert-danger"><div className="body">{error}</div></div>
       </Modal>
     );
   }
@@ -380,14 +380,14 @@ function ManageRulesModal({ rules, programs, onChanged, onClose }: {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <p style={{ margin: 0, color: 'var(--t-muted)', flex: 1 }}>Switch a rule off to hide it from the page. Rules are kept, never deleted.</p>
-          <button type="button" className="btn btn--primary" onClick={() => setEditing({ id: null, input: BLANK })}>
+          <button type="button" className="btn btn-primary" onClick={() => setEditing({ id: null, input: BLANK })}>
             <Icon name="plus" size={16} /> New rule
           </button>
         </div>
-        {error && <div className="alert danger"><div className="body">{error}</div></div>}
+        {error && <div className="alert alert-danger"><div className="body">{error}</div></div>}
         <ReadyRules programs={programs} rules={rules} onAdded={onChanged} />
-        <div className="table-scroll">
-          <table className="table">
+        <div className="table-responsive">
+          <table className="table table-hover">
             <thead><tr><th>Rule</th><th>Type</th><th>Active</th><th /></tr></thead>
             <tbody>
               {rules.map((r) => (
@@ -398,7 +398,7 @@ function ManageRulesModal({ rules, programs, onChanged, onClose }: {
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{r.kind === 'missing' ? 'Not yet served' : 'Needs cleanup'}</td>
                   <td><Checkbox label={r.isActive ? 'On' : 'Off'} checked={r.isActive} disabled={busyId === r.id} onChange={(on) => toggle(r, on)} /></td>
-                  <td><button type="button" className="btn btn--ghost" onClick={() => setEditing({ id: r.id, input: toInput(r) })}>Edit</button></td>
+                  <td><button type="button" className="btn btn-default" onClick={() => setEditing({ id: r.id, input: toInput(r) })}>Edit</button></td>
                 </tr>
               ))}
             </tbody>
@@ -447,25 +447,25 @@ function RuleForm({ id, initial, programs, onSaved, onCancel }: {
 
   return (
     <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="gap-name">Name</label>
-        <input id="gap-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} required minLength={3} maxLength={120} autoFocus />
+        <input id="gap-name" className="form-control" value={f.name} onChange={(e) => set('name', e.target.value)} required minLength={3} maxLength={120} autoFocus />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="gap-kind">Type</label>
-        <select id="gap-kind" className="select" value={f.kind} onChange={(e) => set('kind', e.target.value as GapRuleInput['kind'])}>
+        <select id="gap-kind" className="form-control" value={f.kind} onChange={(e) => set('kind', e.target.value as GapRuleInput['kind'])}>
           <option value="missing">Not yet served: meets the conditions and is not in the program</option>
           <option value="conflict">Needs cleanup: meets the conditions and is still in the program</option>
         </select>
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="gap-target">Program to check</label>
-        <select id="gap-target" className="select" value={f.targetModuleId} onChange={(e) => set('targetModuleId', e.target.value)} required>
+        <select id="gap-target" className="form-control" value={f.targetModuleId} onChange={(e) => set('targetModuleId', e.target.value)} required>
           <option value="" disabled>Choose a program</option>
           {programs.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
         </select>
       </div>
-      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset className="form-group" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="field-label">Conditions: the person is in any of these programs (optional)</legend>
         <div className="ws-gap-programs">
           {programs.filter((p) => p.id !== f.targetModuleId).map((p) => (
@@ -479,32 +479,32 @@ function RuleForm({ id, initial, programs, onSaved, onCancel }: {
         </div>
       </fieldset>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="gap-min">Minimum age</label>
-          <input id="gap-min" className="input" type="number" min={0} max={130} value={f.minAge ?? ''} onChange={(e) => set('minAge', age(e.target.value))} />
+          <input id="gap-min" className="form-control" type="number" min={0} max={130} value={f.minAge ?? ''} onChange={(e) => set('minAge', age(e.target.value))} />
         </div>
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="gap-max">Maximum age</label>
-          <input id="gap-max" className="input" type="number" min={0} max={130} value={f.maxAge ?? ''} onChange={(e) => set('maxAge', age(e.target.value))} />
+          <input id="gap-max" className="form-control" type="number" min={0} max={130} value={f.maxAge ?? ''} onChange={(e) => set('maxAge', age(e.target.value))} />
         </div>
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="gap-sex">Sex</label>
-          <select id="gap-sex" className="select" value={f.sex ?? ''} onChange={(e) => set('sex', (e.target.value || null) as GapRuleInput['sex'])}>
+          <select id="gap-sex" className="form-control" value={f.sex ?? ''} onChange={(e) => set('sex', (e.target.value || null) as GapRuleInput['sex'])}>
             <option value="">Any</option>
             <option value="F">Female</option>
             <option value="M">Male</option>
           </select>
         </div>
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="gap-desc">Description (optional)</label>
-        <textarea id="gap-desc" className="textarea" rows={2} maxLength={500} value={f.description ?? ''} onChange={(e) => set('description', e.target.value || null)} />
+        <textarea id="gap-desc" className="form-control" rows={2} maxLength={500} value={f.description ?? ''} onChange={(e) => set('description', e.target.value || null)} />
       </div>
       <Checkbox label="Active" checked={f.isActive} onChange={(on) => set('isActive', on)} />
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? 'Saving...' : 'Save rule'}</button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save rule'}</button>
+        <button type="button" className="btn btn-default" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
