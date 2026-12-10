@@ -53,7 +53,7 @@ export function DuplicateReviewQueuePage() {
           <h1 className="hero-title">Duplicate review</h1>
         </div>
         {/* How close two registrations must be to come here (was its own page). */}
-        <button type="button" className="btn btn--ghost" onClick={() => setTuning(true)}>
+        <button type="button" className="btn btn-default" onClick={() => setTuning(true)}>
           <Icon name="sliders" size={16} /> Matching settings
         </button>
       </div>
@@ -64,7 +64,7 @@ export function DuplicateReviewQueuePage() {
       )}
 
       {error && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="ico">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="9" />
@@ -75,16 +75,13 @@ export function DuplicateReviewQueuePage() {
         </div>
       )}
 
-      <div>
-        <h2 className="card-title">Registrations waiting for a decision</h2>
-        <p className="card-desc">New entries whose name and birthdate were close to someone already in the registry.</p>
-      </div>
-      {items === null && <span className="spinner" />}
+      <h2 className="card-title">Registrations waiting for a decision</h2>
+      {items === null && <span className="spinner-border text-primary" />}
       {items?.length === 0 && <p style={{ color: 'var(--t-muted)', fontSize: 13 }}>Nothing pending review.</p>}
 
       {items?.map((item) => (
         <div className="card" key={item.id}>
-          <div className="card-head">
+          <div className="card-header">
             <div className="card-title-wrap">
               <span className="eyebrow">
                 {item.officeName ?? 'Unknown office'} {item.moduleName ? `· ${item.moduleName}` : ''}
@@ -98,7 +95,7 @@ export function DuplicateReviewQueuePage() {
                 {new Date(item.createdAt).toLocaleString()}
               </p>
             </div>
-            <span className="badge warning">Pending</span>
+            <span className="badge badge-warning">Pending</span>
           </div>
 
           <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--t-base)', marginBottom: 8 }}>
@@ -124,7 +121,7 @@ export function DuplicateReviewQueuePage() {
                   {c.similarity.toFixed(2)})
                 </span>
                 <button
-                  className="btn btn--primary btn--sm"
+                  className="btn btn-primary btn-sm"
                   disabled={busyId === item.id}
                   onClick={() => handleApprove(item, c.personKey)}
                 >
@@ -134,7 +131,7 @@ export function DuplicateReviewQueuePage() {
             ))}
           </ul>
           <div style={{ borderTop: '1px solid var(--border-soft)', paddingTop: 14 }}>
-            <button className="btn btn--ghost btn--sm" disabled={busyId === item.id} onClick={() => handleReject(item)}>
+            <button className="btn btn-default btn-sm" disabled={busyId === item.id} onClick={() => handleReject(item)}>
               None of these: create as new person
             </button>
           </div>

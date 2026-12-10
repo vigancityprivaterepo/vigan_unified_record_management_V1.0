@@ -1,3 +1,5 @@
+import http from 'node:http';
+import https from 'node:https';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { env } from '../env';
 import { insertAuditLog } from '../lib/auditLog';
@@ -115,10 +117,68 @@ export async function getBridgeStatus(): Promise<BridgeStatus> {
   return { ...(await getBridgeState()), configured: env.aicsBridge !== null, running };
 }
 
+type AicsAnswer = { status: number; location: string | null; body: string };
+
+// One GET to AICS. node:https instead of fetch so that a CA from
+// AICS_BRIDGE_CA_FILE can be trusted for these calls alone (fetch on Node 20
+// takes no CA). The certificate is still checked.
+function get(url: string, key: string, ca: string | null): Promise<AicsAnswer> {
+  const u = new URL(url);
+  const lib = u.protocol === 'https:' ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = lib.request(u, { method: 'GET', headers: { 'X-Integration-Key': key, Accept: 'application/json' }, timeout: 30_000, ...(ca && u.protocol === 'https:' ? { ca } : {}) }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, location: res.headers.location ?? null, body: Buffer.concat(chunks).toString('utf-8') }));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('AICS did not answer within 30 seconds')));
+    req.on('error', (err: NodeJS.ErrnoException) => reject(new Error(explainNetworkError(err, u))));
+    req.end();
+  });
+}
+
+// Plain words for the connection failures staff actually see.
+function explainNetworkError(err: NodeJS.ErrnoException, u: URL): string {
+  const where = `AICS at ${u.host}`;
+  switch (err.code) {
+    case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+    case 'SELF_SIGNED_CERT_IN_CHAIN':
+    case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+    case 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY':
+      return `${where} uses a certificate from a CA this server does not trust. Set AICS_BRIDGE_CA_FILE to that CA's certificate (PEM).`;
+    case 'ERR_TLS_CERT_ALTNAME_INVALID':
+      return `${where}: its certificate is not issued for this address. Use the name or IP in its certificate in AICS_BRIDGE_URL.`;
+    case 'CERT_HAS_EXPIRED':
+      return `${where}: its certificate has expired.`;
+    case 'ECONNREFUSED':
+      return `${where} refused the connection. Is AICS running?`;
+    case 'ENOTFOUND':
+    case 'EAI_AGAIN':
+      return `${where}: the name could not be found.`;
+    case 'ETIMEDOUT':
+    case 'EHOSTUNREACH':
+    case 'ENETUNREACH':
+      return `${where} could not be reached from this server.`;
+    default:
+      return `${where}: ${err.message}`;
+  }
+}
+
 async function call<T>(path: string): Promise<T> {
   const bridge = env.aicsBridge;
   if (!bridge) throw new Error('The AICS connection is not set up (AICS_BRIDGE_URL and AICS_BRIDGE_KEY)');
-  const ask = () => fetch(`${bridge.url}${path}`, { headers: { 'X-Integration-Key': bridge.key }, signal: AbortSignal.timeout(30_000) });
+  const ask = async () => {
+    const res = await get(`${bridge.url}${path}`, bridge.key, bridge.ca);
+    // AICS moved (e.g. from http to https). Following the redirect would send
+    // the key to wherever it points, so stop and say where to point instead.
+    if (res.status >= 300 && res.status < 400) {
+      const moved = res.location ? new URL(res.location, bridge.url) : null;
+      const base = moved ? `${moved.origin}${moved.pathname.slice(0, moved.pathname.length - path.split('?')[0]!.length)}` : null;
+      throw new Error(`AICS has moved${base ? ` to ${base}` : ''}. Set AICS_BRIDGE_URL to the new address.`);
+    }
+    return res;
+  };
   let res = await ask();
   // AICS allows each key so many calls a minute, then refuses for 30 seconds.
   const wait = Number(process.env.AICS_BRIDGE_RATE_LIMIT_WAIT_MS ?? 35_000);
@@ -126,11 +186,12 @@ async function call<T>(path: string): Promise<T> {
     await new Promise((resolve) => setTimeout(resolve, wait));
     res = await ask();
   }
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+  if (res.status < 200 || res.status >= 300) {
+    let body: { message?: string } | null = null;
+    try { body = JSON.parse(res.body) as { message?: string }; } catch { /* not JSON */ }
     throw new Error(`AICS answered ${res.status}${body?.message ? `: ${body.message}` : ''} for ${path.split('?')[0]}`);
   }
-  return (await res.json()) as T;
+  return JSON.parse(res.body) as T;
 }
 
 // AICS types a barangay's name; the registry uses codes. "Brgy. I", "Barangay

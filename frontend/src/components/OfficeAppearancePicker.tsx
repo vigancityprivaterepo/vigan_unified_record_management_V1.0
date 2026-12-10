@@ -13,7 +13,7 @@ export function OfficeAppearancePicker({ hue, icon, onChange, usedBy = {}, previ
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div className="field">
+      <div className="form-group">
         <span className="field-label">Workspace color</span>
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           {HUE_CHOICES.map((c) => {
@@ -29,10 +29,10 @@ export function OfficeAppearancePicker({ hue, icon, onChange, usedBy = {}, previ
             );
           })}
         </div>
-        {usedBy[hue] && <span className="field-hint" style={{ color: 'var(--warning)', fontWeight: 600 }}>{usedBy[hue]} already uses this color. Pick another so staff can tell offices apart.</span>}
+        {usedBy[hue] && <span className="form-text text-muted" style={{ color: 'var(--warning)', fontWeight: 600 }}>{usedBy[hue]} already uses this color. Pick another so staff can tell offices apart.</span>}
       </div>
 
-      <div className="field">
+      <div className="form-group">
         <span className="field-label">Icon</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {OFFICE_ICON_CHOICES.map((k) => {

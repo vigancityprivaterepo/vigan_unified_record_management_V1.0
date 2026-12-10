@@ -20,7 +20,7 @@ export function IconButton({
   return (
     <button
       type="button"
-      className="btn btn--ghost btn--sm btn--icon"
+      className="btn btn-default btn-sm btn-tool"
       style={danger ? { color: 'var(--danger)' } : undefined}
       title={label}
       aria-label={label}

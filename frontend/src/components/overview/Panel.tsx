@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/Icon';
+import { Card } from '@/components/lte/Card';
 
 // The overview's building blocks, shared with the list pages that the
 // overview's To do rows open (Program gaps, Disaster lists, Business renewals).
 
 export function PageHead({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="ov-panel ov-head">
+    <header className="card ov-head">
       <div className="grow">
         <h1>{title}</h1>
         {sub && <p className="asof">{sub}</p>}
@@ -18,13 +19,9 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
 
 export function Panel({ title, aside, children, id }: { title: string; aside?: ReactNode; children: ReactNode; id: string }) {
   return (
-    <section className="ov-panel ov-sec" aria-labelledby={id}>
-      <div className="ov-sec-head">
-        <h2 id={id} className="grow">{title}</h2>
-        {aside}
-      </div>
+    <Card id={id} title={title} tools={aside} maximizable className="ov-card" bodyClassName="ov-sec">
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -53,8 +50,8 @@ export function StatTile({ label, value, foot, viz, action, onClick, go }: {
     </>
   );
   return onClick
-    ? <button type="button" className="ov-panel ov-kpi ov-kpi--btn" onClick={onClick}>{body}</button>
-    : <div className="ov-panel ov-kpi">{body}</div>;
+    ? <button type="button" className="card ov-kpi ov-kpi--btn" onClick={onClick}>{body}</button>
+    : <div className="card ov-kpi">{body}</div>;
 }
 
 // Share of a whole, as a short bar with 0 and 100% under it.

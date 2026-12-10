@@ -20,8 +20,8 @@ function useApiResource<T>(fetchFn: () => Promise<T>, fallbackMessage: string) {
 
 
 function AsyncState({ error, loading }: { error: string | null; loading: boolean }) {
-  if (error) return <div className="field-error">{error}</div>;
-  if (loading) return <span className="spinner" />;
+  if (error) return <div className="invalid-feedback d-block">{error}</div>;
+  if (loading) return <span className="spinner-border text-primary" />;
   return null;
 }
 
@@ -94,7 +94,7 @@ function SavedVisualizations() {
 
   return (
     <div className="card">
-      <div className="card-head">
+      <div className="card-header">
         <div className="card-title-wrap">
           <h3 className="card-title">Visualizations</h3>
           <p className="card-desc">Built from the Visualizations page, with data from any office.</p>

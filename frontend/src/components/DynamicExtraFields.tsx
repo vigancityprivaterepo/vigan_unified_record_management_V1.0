@@ -74,7 +74,7 @@ export function DynamicExtraFields({
       {fields.map((field) => (
         <div
           key={field.id}
-          className={field.fieldType === 'BOOLEAN' || field.fieldType === 'MULTISELECT' || field.fieldType === 'TEXTAREA' ? 'field span-2' : 'field'}
+          className={field.fieldType === 'BOOLEAN' || field.fieldType === 'MULTISELECT' || field.fieldType === 'TEXTAREA' ? 'form-group span-2' : 'form-group'}
         >
           {field.fieldType === 'BOOLEAN' ? (
             <label className="check">
@@ -96,7 +96,7 @@ export function DynamicExtraFields({
                 <select
                   id={field.id}
                   {...bad(field)}
-                  className="select"
+                  className="form-control"
                   required={field.isRequired}
                   value={(values[field.key] as string) ?? ''}
                   onChange={(e) => onChange(field.key, e.target.value)}
@@ -125,7 +125,7 @@ export function DynamicExtraFields({
                 <textarea
                   id={field.id}
                   {...bad(field)}
-                  className="input"
+                  className="form-control"
                   rows={3}
                   required={field.isRequired}
                   value={(values[field.key] as string) ?? ''}
@@ -135,7 +135,7 @@ export function DynamicExtraFields({
                 <input
                   id={field.id}
                   {...bad(field)}
-                  className="input"
+                  className="form-control"
                   type="file"
                   accept="application/pdf,image/jpeg,image/png"
                   required={field.isRequired && !fileValues?.[field.key]}
@@ -145,7 +145,7 @@ export function DynamicExtraFields({
                 <input
                   id={field.id}
                   {...bad(field)}
-                  className="input"
+                  className="form-control"
                   type={
                     field.fieldType === 'NUMBER'
                       ? 'number'
@@ -166,7 +166,7 @@ export function DynamicExtraFields({
               )}
             </>
           )}
-          {errors?.[field.key] && <span className="field-error" id={`${field.id}-error`}>{errors[field.key]}</span>}
+          {errors?.[field.key] && <span className="invalid-feedback d-block" id={`${field.id}-error`}>{errors[field.key]}</span>}
         </div>
       ))}
     </div>

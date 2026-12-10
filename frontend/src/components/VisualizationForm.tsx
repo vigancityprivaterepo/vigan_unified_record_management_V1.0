@@ -172,23 +172,23 @@ export function VisualizationForm({
   return (
     <form onSubmit={handleSubmit} className="form-grid">
       {error && (
-        <div className="field-error" style={{ gridColumn: 'span 2' }}>
+        <div className="invalid-feedback d-block" style={{ gridColumn: 'span 2' }}>
           {error}
         </div>
       )}
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor={`${formId}-title`}>
           Title
         </label>
-        <input id={`${formId}-title`} className="input" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        <input id={`${formId}-title`} className="form-control" value={title} onChange={(e) => setTitle(e.target.value)} required />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor={`${formId}-chart-type`}>
           Chart type
         </label>
         <select
           id={`${formId}-chart-type`}
-          className="select"
+          className="form-control"
           value={chartType}
           onChange={(e) => setChartType(e.target.value as WidgetChartType)}
         >
@@ -198,7 +198,7 @@ export function VisualizationForm({
           <option value="number">Big number</option>
         </select>
       </div>
-      <div className="field">
+      <div className="form-group">
         <MultiSelectDropdown
           label={`Measures (${Math.min(measures.length, maxMeasures)}/${maxMeasures})`}
           summary={measureOptions.filter((o) => measures.slice(0, maxMeasures).includes(o.value)).map((o) => o.label).join(', ') || 'Number of records'}
@@ -226,7 +226,7 @@ export function VisualizationForm({
           </p>
         </MultiSelectDropdown>
       </div>
-      <div className="field span-2">
+      <div className="form-group span-2">
         <MultiSelectDropdown
           label="Data sources"
           summary={sourceModules.selected.length === 0 ? 'Select programs' : `${sourceModules.selected.length} selected`}
@@ -255,7 +255,7 @@ export function VisualizationForm({
         </MultiSelectDropdown>
       </div>
       {chartType !== 'number' && (
-        <div className="field span-2">
+        <div className="form-group span-2">
           <MultiSelectDropdown
             label={`Group by (${groupBy.selected.length}/2 selected)`}
             summary={groupBy.selected.length === 0 ? 'Not grouped' : groupByOptions.filter((o) => groupBy.selected.includes(o.value)).map((o) => o.label).join(', ')}
@@ -277,11 +277,11 @@ export function VisualizationForm({
           </MultiSelectDropdown>
         </div>
       )}
-      <div className="field span-2">
+      <div className="form-group span-2">
         <label className="field-label">Filters (optional)</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
           <select
-            className="select"
+            className="form-control"
             value={filterBarangayCode}
             onChange={(e) => setFilterBarangayCode(e.target.value)}
             style={{ minWidth: 180 }}
@@ -293,20 +293,20 @@ export function VisualizationForm({
               </option>
             ))}
           </select>
-          <select className="select" value={filterSex} onChange={(e) => setFilterSex(e.target.value)} style={{ minWidth: 140 }}>
+          <select className="form-control" value={filterSex} onChange={(e) => setFilterSex(e.target.value)} style={{ minWidth: 140 }}>
             <option value="">All sexes</option>
             <option value="M">Male</option>
             <option value="F">Female</option>
           </select>
           <input
             type="month"
-            className="input"
+            className="form-control"
             value={filterMonth}
             onChange={(e) => setFilterMonth(e.target.value)}
             style={{ minWidth: 160 }}
           />
           {alsoInOptions.length > 0 && (
-            <select className="select" value={filterAlsoInModuleId} onChange={(e) => setFilterAlsoInModuleId(e.target.value)} style={{ minWidth: 220 }} aria-label="Only people also in">
+            <select className="form-control" value={filterAlsoInModuleId} onChange={(e) => setFilterAlsoInModuleId(e.target.value)} style={{ minWidth: 220 }} aria-label="Only people also in">
               <option value="">Everyone (not limited to another program)</option>
               {alsoInOptions.map((m) => (
                 <option key={m.id} value={m.id}>Only people also in {m.name}</option>
@@ -318,7 +318,7 @@ export function VisualizationForm({
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
             <span style={{ fontSize: 13, color: 'var(--t-muted)' }}>Only records where</span>
             <select
-              className="select"
+              className="form-control"
               value={filterFieldKey}
               onChange={(e) => {
                 setFilterFieldKey(e.target.value);
@@ -340,7 +340,7 @@ export function VisualizationForm({
               <>
                 <span style={{ fontSize: 13, color: 'var(--t-muted)' }}>is</span>
                 <select
-                  className="select"
+                  className="form-control"
                   value={filterFieldValue}
                   onChange={(e) => setFilterFieldValue(e.target.value)}
                   style={{ minWidth: 160 }}
@@ -358,8 +358,8 @@ export function VisualizationForm({
           </div>
         )}
       </div>
-      <div className="field span-2" style={{ justifyContent: 'flex-end' }}>
-        <button type="submit" className="btn btn--primary" disabled={submitting || sourceModules.selected.length === 0}>
+      <div className="form-group span-2" style={{ justifyContent: 'flex-end' }}>
+        <button type="submit" className="btn btn-primary" disabled={submitting || sourceModules.selected.length === 0}>
           {submitting ? submittingLabel : submitLabel}
         </button>
       </div>

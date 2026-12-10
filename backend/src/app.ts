@@ -28,6 +28,7 @@ import { mayorDashboardRouter } from './routes/mayorDashboard';
 import { adminNotificationsRouter } from './routes/adminNotifications';
 import { officeRouter } from './routes/office';
 import { officeDataSharesRouter } from './routes/officeDataShares';
+import { officeFilesRouter } from './routes/officeFiles';
 import { officeImportRouter } from './routes/officeImport';
 import { officeListsRouter } from './routes/officeLists';
 
@@ -92,6 +93,7 @@ export function createApp(options?: {
   app.use('/offices', officeListsRouter);
   app.use('/offices', officeImportRouter);
   app.use('/offices', officeDataSharesRouter);
+  app.use('/offices', officeFilesRouter);
   app.use('/offices', officeRouter);
   app.use('/admin/duplicate-review-queue', adminReviewRouter);
   app.use('/admin/duplicate-citizens', adminDuplicateCitizensRouter);

@@ -10,7 +10,7 @@ const SHOWN = 7;
 // scaled to the largest group and the number is printed beside it.
 export function GroupBars({ groups, registered }: { groups: CityOverview['groups']; registered: number }) {
   const [all, setAll] = useState(false);
-  if (groups.length === 0) return <p className="muted" style={{ margin: 0 }}>No one is in a program yet.</p>;
+  if (groups.length === 0) return <p className="text-muted" style={{ margin: 0 }}>No one is in a program yet.</p>;
   const max = Math.max(1, ...groups.map((g) => g.citizens));
   const shown = all ? groups : groups.slice(0, SHOWN);
   return (

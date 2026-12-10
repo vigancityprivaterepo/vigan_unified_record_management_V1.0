@@ -89,12 +89,12 @@ export function RecordsListTable<T, R extends Paginated<T> = Paginated<T>>({
       <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <form onSubmit={handleSearch} style={{ display: 'flex', gap: 8, flex: '1 1 280px', maxWidth: toolbar ? 420 : undefined }}>
           <input
-            className="input"
+            className="form-control"
             placeholder={searchPlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="submit" className="btn btn--primary" style={{ flexShrink: 0 }}>
+          <button type="submit" className="btn btn-primary" style={{ flexShrink: 0 }}>
             Search
           </button>
         </form>
@@ -102,7 +102,7 @@ export function RecordsListTable<T, R extends Paginated<T> = Paginated<T>>({
       </div>
 
       {error && (
-        <div className="alert danger" style={{ marginBottom: 16 }}>
+        <div className="alert alert-danger" style={{ marginBottom: 16 }}>
           <div className="ico">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="9" />
@@ -113,13 +113,13 @@ export function RecordsListTable<T, R extends Paginated<T> = Paginated<T>>({
         </div>
       )}
 
-      {loading && <span className="spinner" />}
+      {loading && <span className="spinner-border text-primary" />}
       {!loading && rows && rows.length === 0 && <p style={{ fontSize: 13, color: 'var(--t-muted)' }}>{emptyLabel}</p>}
 
       {!loading && rows && rows.length > 0 && (
         <>
-          <div className="table-scroll">
-            <table className="table">
+          <div className="table-responsive">
+            <table className="table table-hover">
               <thead>
                 <tr>
                   {columns.map((c) => (

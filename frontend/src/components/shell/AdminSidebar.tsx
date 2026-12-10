@@ -1,6 +1,5 @@
-import logoUrl from '@/logo.png';
 import type { Office } from '@/lib/api';
-import { NavButton } from './OfficeSidebar';
+import { NavButton, NavHeader, SidebarFrame } from './SidebarFrame';
 
 export type AdminTab =
   | 'mayor'
@@ -70,14 +69,13 @@ export const ADMIN_TAB_LABELS: Record<string, string> = {
   'offices:create': 'Create office',
 };
 
-// The one place every office comes together -- a dark rail so it never
-// reads as just another office workspace.
-export function AdminSidebar({ activeTab, onSelect, offices, queueCount, footer, only, tag }: {
+// The one place every office comes together (AdminLTE main sidebar).
+export function AdminSidebar({ activeTab, onSelect, offices, queueCount, user, only, tag }: {
   activeTab: AdminTab;
   onSelect: (tab: AdminTab) => void;
   offices: Office[];
   queueCount: number;
-  footer: React.ReactNode;
+  user: { name: string; detail: string; initials: string };
   // Under the product name: which console this is.
   tag: string;
   // The pages this account may open (see App.tsx TABS_FOR); every section
@@ -96,45 +94,33 @@ export function AdminSidebar({ activeTab, onSelect, offices, queueCount, footer,
     if (!shown.length) return null;
     return (
       <>
-        <div className="nav-label">{label}</div>
+        <NavHeader>{label.toUpperCase()}</NavHeader>
         {shown.map((i) => <NavButton key={i.key} active={isActive(i.key)} icon={i.icon} label={i.label} badge={i.key === 'queue' ? queueCount : undefined} onClick={() => onSelect(i.key)} />)}
       </>
     );
   };
 
   return (
-    <aside className="d-sidebar ws-rail--admin">
-      <div className="brand">
-        <div className="brand-logo"><img src={logoUrl} alt="City of Vigan seal" /></div>
-        <div className="brand-text">
-          <div className="brand-name">Vigan City Records</div>
-          <div className="brand-tag">{tag}</div>
-        </div>
-      </div>
+    <SidebarFrame brand="Vigan City Records" brandSub={tag} user={user}>
+      {MAIN.filter((i) => only.includes(i.key)).map((i) => (
+        <NavButton key={i.key} active={isActive(i.key)} icon={i.icon} label={i.label} onClick={() => onSelect(i.key)} />
+      ))}
 
-      <nav className="nav-section">
-        {MAIN.filter((i) => only.includes(i.key)).map((i) => (
-          <NavButton key={i.key} active={isActive(i.key)} icon={i.icon} label={i.label} onClick={() => onSelect(i.key)} />
-        ))}
+      {section('People', PEOPLE)}
+      {section('Lists to act on', LISTS)}
+      {section('Data quality', QUALITY)}
 
-        {section('People', PEOPLE)}
-        {section('Lists to act on', LISTS)}
-        {section('Data quality', QUALITY)}
+      {only.includes('workspaces') && <NavHeader>OFFICES</NavHeader>}
+      {only.includes('workspaces') && <NavButton
+        active={activeTab === 'workspaces' || activeTab.startsWith('office:')}
+        icon="grid"
+        label="Office workspaces"
+        count={offices.filter((o) => o.isActive).length}
+        onClick={() => onSelect('workspaces')}
+      />}
 
-        {only.includes('workspaces') && <div className="nav-label">Offices</div>}
-        {only.includes('workspaces') && <NavButton
-          active={activeTab === 'workspaces' || activeTab.startsWith('office:')}
-          icon="grid"
-          label="Office workspaces"
-          count={offices.filter((o) => o.isActive).length}
-          onClick={() => onSelect('workspaces')}
-        />}
-
-        {section('Data protection', PROTECT)}
-        {section('Setup', MANAGE)}
-      </nav>
-
-      <div className="sidebar-footer">{footer}</div>
-    </aside>
+      {section('Data protection', PROTECT)}
+      {section('Setup', MANAGE)}
+    </SidebarFrame>
   );
 }

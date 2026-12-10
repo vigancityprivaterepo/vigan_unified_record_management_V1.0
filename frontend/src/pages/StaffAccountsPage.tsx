@@ -68,7 +68,7 @@ const POSITION_SUGGESTIONS = [
 function PositionInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   return (
     <>
-      <input id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)} list={`${id}-list`} maxLength={120} placeholder="e.g. Social Welfare Aide" />
+      <input id={id} className="form-control" value={value} onChange={(e) => onChange(e.target.value)} list={`${id}-list`} maxLength={120} placeholder="e.g. Social Welfare Aide" />
       <datalist id={`${id}-list`}>
         {POSITION_SUGGESTIONS.map((p) => (
           <option key={p} value={p} />
@@ -197,7 +197,7 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
         <div className="grow">
           <h1>Staff accounts</h1>
         </div>
-        <button className="btn btn--primary btn--lg" onClick={() => setAdding(true)}>
+        <button className="btn btn-primary" onClick={() => setAdding(true)}>
           <Icon name="plus" size={16} strokeWidth={2.4} />
           Add staff account
         </button>
@@ -225,16 +225,16 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
       )}
 
       {error && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="body">{error}</div>
         </div>
       )}
 
-      {accounts === null && <span className="spinner" />}
+      {accounts === null && <span className="spinner-border text-primary" />}
       {accounts && (
-        <div className="ws-card" style={{ overflow: 'hidden' }}>
-          <div className="table-scroll">
-            <table className="table ws-staff-table">
+        <div className="card" style={{ overflow: 'hidden' }}>
+          <div className="table-responsive">
+            <table className="table table-hover ws-staff-table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -288,12 +288,12 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                           <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
                             {a.isActive ? (
                               <>
-                                <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
+                                <button type="button" className="btn btn-default ws-topbar-btn" style={{ height: 36 }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
                                   Reset password
                                 </button>
                                 <button
                                   type="button"
-                                  className="btn btn--ghost ws-topbar-btn"
+                                  className="btn btn-default ws-topbar-btn"
                                   style={{ height: 36, color: 'var(--danger)' }}
                                   disabled={busyId === a.id}
                                   onClick={() => handleToggleActive(a)}
@@ -303,7 +303,7 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                               </>
                             ) : (
                               // Also the way out when no DPO is switched on to do it from the bell.
-                              <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36, color: 'var(--success)' }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
+                              <button type="button" className="btn btn-default ws-topbar-btn" style={{ height: 36, color: 'var(--success)' }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
                                 Switch on
                               </button>
                             )}
@@ -311,12 +311,12 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                           </div>
                         ) : (
                         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
-                          <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ height: 36 }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
+                          <button type="button" className="btn btn-default ws-topbar-btn" style={{ height: 36 }} disabled={busyId === a.id} onClick={() => openResetPassword(a)}>
                             Reset password
                           </button>
                           <button
                             type="button"
-                            className="btn btn--ghost ws-topbar-btn"
+                            className="btn btn-default ws-topbar-btn"
                             style={{ height: 36, color: a.isActive ? 'var(--danger)' : 'var(--success)' }}
                             disabled={busyId === a.id}
                             onClick={() => handleToggleActive(a)}
@@ -352,7 +352,7 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
         <Modal title={OVERSIGHT(resetTarget) && !resetTarget.isActive ? 'Switch on and set password' : 'Reset password'} eyebrow={resetTarget.username} onClose={() => setResetTarget(null)}>
           <form onSubmit={handleConfirmReset} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {OVERSIGHT(resetTarget) && (
-              <div className="alert">
+              <div className="alert alert-light border">
                 <div className="body">
                   {resetTarget.isActive
                     ? `${resetTarget.fullName} is signed out now if signed in, and must choose a new password the next time they sign in.`
@@ -361,14 +361,14 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                 </div>
               </div>
             )}
-            <div className="field">
+            <div className="form-group">
               <label className="field-label" htmlFor="reset-password">
                 New password
               </label>
               <input
                 id="reset-password"
                 type="text"
-                className="input mono"
+                className="form-control mono"
                 value={resetPassword}
                 onChange={(e) => setResetPassword(e.target.value)}
                 minLength={8}
@@ -376,12 +376,12 @@ export function StaffAccountsPage({ initialQuery }: { initialQuery?: string } = 
                 autoFocus
               />
             </div>
-            {resetError && <div className="field-error">{resetError}</div>}
+            {resetError && <div className="invalid-feedback d-block">{resetError}</div>}
             <div className="form-actions">
-              <button type="submit" className="btn btn--primary" disabled={resetting}>
+              <button type="submit" className="btn btn-primary" disabled={resetting}>
                 {resetting ? 'Saving...' : OVERSIGHT(resetTarget) && !resetTarget.isActive ? 'Switch on' : 'Set password'}
               </button>
-              <button type="button" className="btn btn--ghost" onClick={() => setResetTarget(null)}>
+              <button type="button" className="btn btn-default" onClick={() => setResetTarget(null)}>
                 Cancel
               </button>
             </div>
@@ -455,7 +455,7 @@ function AddAccountForm({
   if (revealed && revealed.password === null) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="alert info">
+        <div className="alert alert-info">
           <div className="body">
             <div className="title">
               <span className="mono">{revealed.username}</span> is waiting for the Data Protection Officer
@@ -466,7 +466,7 @@ function AddAccountForm({
           </div>
         </div>
         <div className="form-actions">
-          <button type="button" className="btn btn--primary" onClick={onDone}>Done</button>
+          <button type="button" className="btn btn-primary" onClick={onDone}>Done</button>
         </div>
       </div>
     );
@@ -475,7 +475,7 @@ function AddAccountForm({
   if (revealed) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="alert warning">
+        <div className="alert alert-warning">
           <div className="body">
             <div className="title">
               Password for <span className="mono">{revealed.username}</span>
@@ -487,7 +487,7 @@ function AddAccountForm({
           </div>
         </div>
         <div className="form-actions">
-          <button type="button" className="btn btn--primary" onClick={onDone}>Done</button>
+          <button type="button" className="btn btn-primary" onClick={onDone}>Done</button>
         </div>
       </div>
     );
@@ -495,21 +495,21 @@ function AddAccountForm({
 
   return (
     <form onSubmit={handleCreate} className="form-grid">
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="new-fullname">Full name</label>
-        <input id="new-fullname" className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} required autoFocus />
+        <input id="new-fullname" className="form-control" value={fullName} onChange={(e) => setFullName(e.target.value)} required autoFocus />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="new-position">Position / title</label>
         <PositionInput id="new-position" value={position} onChange={setPosition} />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="new-username">Username</label>
-        <input id="new-username" className="input mono" value={username} onChange={(e) => setUsername(e.target.value)} required />
+        <input id="new-username" className="form-control mono" value={username} onChange={(e) => setUsername(e.target.value)} required />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="new-role">Role</label>
-        <select id="new-role" className="select" value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
+        <select id="new-role" className="form-control" value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
           {CREATABLE_ROLES.map((r) => (
             <option key={r} value={r}>{ROLE_LABELS[r]}</option>
           ))}
@@ -517,9 +517,9 @@ function AddAccountForm({
         {ROLE_NOTE[role] && <p className="ws-kpi-sub" style={{ margin: '6px 0 0' }}>{ROLE_NOTE[role]}</p>}
       </div>
       {role === 'office_staff' && (
-        <div className="field">
+        <div className="form-group">
           <label className="field-label" htmlFor="new-office">Office</label>
-          <select id="new-office" className="select" value={officeId} onChange={(e) => setOfficeId(e.target.value)} required>
+          <select id="new-office" className="form-control" value={officeId} onChange={(e) => setOfficeId(e.target.value)} required>
             <option value="" disabled>{offices.length === 0 ? 'No offices yet. Create one first.' : 'Select office'}</option>
             {offices.map((o) => (
               <option key={o.id} value={o.id}>{o.name}</option>
@@ -527,24 +527,24 @@ function AddAccountForm({
           </select>
         </div>
       )}
-      {role !== 'dpo' && role !== 'mayor' && <div className="field span-2">
+      {role !== 'dpo' && role !== 'mayor' && <div className="form-group span-2">
         <label className="field-label" htmlFor="new-password">Password</label>
         <input
           id="new-password"
           type="text"
-          className="input mono"
+          className="form-control mono"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Leave blank to auto-generate"
           minLength={8}
         />
       </div>}
-      {error && <div className="field-error span-2">{error}</div>}
+      {error && <div className="invalid-feedback d-block span-2">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={creating || (role === 'office_staff' && !officeId)}>
+        <button type="submit" className="btn btn-primary" disabled={creating || (role === 'office_staff' && !officeId)}>
           {creating ? 'Creating...' : 'Create account'}
         </button>
-        <button type="button" className="btn btn--ghost" onClick={onDone}>Cancel</button>
+        <button type="button" className="btn btn-default" onClick={onDone}>Cancel</button>
       </div>
     </form>
   );
@@ -594,13 +594,13 @@ function EditAccountForm({
 
   return (
     <form onSubmit={handleSubmit} className="form-grid">
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="edit-fullname">
           Full name
         </label>
-        <input id="edit-fullname" className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        <input id="edit-fullname" className="form-control" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
       </div>
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="edit-position">
           Position / title
         </label>
@@ -611,11 +611,11 @@ function EditAccountForm({
           {ROLE_LABELS[account.role]}. The role and username of this account are changed on the server only.
         </p>
       ) : (
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="edit-role">
           Role
         </label>
-        <select id="edit-role" className="select" value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
+        <select id="edit-role" className="form-control" value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
           {/* Moving an account into DPO or mayor is not done here (backend STAFF_ROLES). */}
           {CREATABLE_ROLES.filter((r) => r !== 'dpo' && r !== 'mayor').map((r) => (
             <option key={r} value={r}>
@@ -627,11 +627,11 @@ function EditAccountForm({
       </div>
       )}
       {!oversight && role === 'office_staff' && (
-        <div className="field span-2">
+        <div className="form-group span-2">
           <label className="field-label" htmlFor="edit-office">
             Office
           </label>
-          <select id="edit-office" className="select" value={officeId} onChange={(e) => setOfficeId(e.target.value)} required>
+          <select id="edit-office" className="form-control" value={officeId} onChange={(e) => setOfficeId(e.target.value)} required>
             <option value="" disabled>
               {offices.length === 0 ? 'No offices yet. Create one first.' : 'Select office'}
             </option>
@@ -644,15 +644,15 @@ function EditAccountForm({
         </div>
       )}
       {error && (
-        <div className="field-error" style={{ gridColumn: 'span 2' }}>
+        <div className="invalid-feedback d-block" style={{ gridColumn: 'span 2' }}>
           {error}
         </div>
       )}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving || (role === 'office_staff' && !officeId)}>
+        <button type="submit" className="btn btn-primary" disabled={saving || (role === 'office_staff' && !officeId)}>
           {saving ? 'Saving...' : 'Save changes'}
         </button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>
+        <button type="button" className="btn btn-default" onClick={onCancel}>
           Cancel
         </button>
       </div>

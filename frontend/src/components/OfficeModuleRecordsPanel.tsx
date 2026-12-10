@@ -238,7 +238,7 @@ export function OfficeModuleRecordsPanel({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {fieldsError && (
-        <div className="alert danger">
+        <div className="alert alert-danger">
           <div className="ico">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="9" />
@@ -249,7 +249,7 @@ export function OfficeModuleRecordsPanel({
         </div>
       )}
 
-      {fields === null && !fieldsError && <span className="spinner" />}
+      {fields === null && !fieldsError && <span className="spinner-border text-primary" />}
 
       {fields !== null && (
         <RecordsListTable<OfficeRecordListItem, OfficeRecordList>
@@ -267,7 +267,7 @@ export function OfficeModuleRecordsPanel({
               : (r, reload) => {
                   listReload.current = reload;
                   if (status === 'archived') {
-                    return <button type="button" className="btn btn--ghost ws-row-btn" onClick={() => handleRestore(r, reload)}>Restore</button>;
+                    return <button type="button" className="btn btn-default ws-row-btn" onClick={() => handleRestore(r, reload)}>Restore</button>;
                   }
                   if (r.status === 'review') return <span className="ws-row-note">The admin decides</span>;
                   // The common action has its name on the row; the rest are under More.
@@ -275,7 +275,7 @@ export function OfficeModuleRecordsPanel({
                     <span className="ws-row-actions">
                       <button
                         type="button"
-                        className="btn btn--ghost ws-row-btn"
+                        className="btn btn-default ws-row-btn"
                         aria-label={`Edit ${nameFor(r)}`}
                         onClick={() => {
                           reloadRef.current = reload;

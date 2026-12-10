@@ -37,7 +37,7 @@ export function WidgetPreview({ widget, hue, loadData }: { widget: DashboardWidg
   }, [widget.id, near]);
 
   if (error) return <div className="ws-viz-preview ws-viz-empty">{error}</div>;
-  if (!rows) return <div ref={holder} className="ws-viz-preview ws-viz-empty">{near && <span className="spinner sm" />}</div>;
+  if (!rows) return <div ref={holder} className="ws-viz-preview ws-viz-empty">{near && <span className="spinner-border spinner-border-sm " />}</div>;
   if (rows.length === 0) return <div className="ws-viz-preview ws-viz-empty">No records yet</div>;
 
   // The thumbnail draws the first measure, added across the chart's programs.

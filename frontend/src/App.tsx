@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
+import { ControlSidebar, LayoutContext, useLayoutOptions } from '@/components/shell/ControlSidebar';
 import { Modal } from '@/components/Modal';
 import { HelpContent } from '@/components/shell/HelpContent';
 import { NotificationBell } from '@/components/shell/NotificationBell';
@@ -8,7 +9,7 @@ import { TopbarSearch } from '@/components/shell/TopbarSearch';
 import { AdminSidebar, ADMIN_TAB_LABELS, type AdminTab } from '@/components/shell/AdminSidebar';
 import { OfficeSidebar, shortName, type OfficeTab } from '@/components/shell/OfficeSidebar';
 import { api, type Office, type OfficeModule, type Session, type StaffRole } from '@/lib/api';
-import { ADMIN_HUE, MONOCHROME, initials, officeAppearance, officeColor } from '@/lib/officeTheme';
+import { initials } from '@/lib/officeTheme';
 import { AccessContext, accessFor } from '@/lib/viewOnly';
 import { AdminOfficeWorkspacePage } from '@/pages/AdminOfficeWorkspacePage';
 import { AdminOverviewPage } from '@/pages/AdminOverviewPage';
@@ -31,6 +32,7 @@ import { HeritageZonePage } from '@/pages/HeritageZonePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { DataSharingPage } from '@/pages/DataSharingPage';
 import { OfficeDataSharingPage } from '@/pages/OfficeDataSharingPage';
+import { OfficeFilesPage } from '@/pages/OfficeFilesPage';
 import { ChangePasswordPage, LoginPage } from '@/pages/LoginPage';
 import { OfficeHomePage } from '@/pages/OfficeHomePage';
 import { OfficeWorkspacesPage } from '@/pages/OfficeWorkspacesPage';
@@ -90,6 +92,19 @@ const OVERSIGHT_TABS = ALL_TABS.filter((t) => !['visualizations:create', 'queue'
 const tabsFor = (role: StaffRole): AdminTab[] =>
   role === 'viewer' ? VIEWER_TABS : role === 'admin' ? ADMIN_TABS : role === 'dpo' || role === 'mayor' ? OVERSIGHT_TABS : [];
 
+// AdminLTE's breakpoint: below 992px the sidebar slides over the page.
+function useIsMobile(): boolean {
+  const query = '(max-width: 991.98px)';
+  const [m, setM] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setM(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return m;
+}
+
 function useTheme(): [string, () => void] {
   const [theme, setTheme] = useState<string>(() => document.documentElement.getAttribute('data-theme') || 'light');
   useEffect(() => {
@@ -104,6 +119,11 @@ export default function App() {
   const [tab, setTab] = useState<Tab | null>(null);
   const [theme, toggleTheme] = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Desktop: the sidebar shrinks to icons (AdminLTE sidebar-mini), remembered.
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('vigan-sidebar') === 'mini'; } catch { return false; } });
+  const isMobile = useIsMobile();
+  const [layout, setLayout, resetLayout] = useLayoutOptions();
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [office, setOffice] = useState<Office | null>(null);
   const [modules, setModules] = useState<OfficeModule[] | null>(null);
@@ -148,7 +168,24 @@ export default function App() {
     if (isAdmin) api.reviewQueue().then((q) => setQueueCount(q.length)).catch(() => setQueueCount(0));
   }, [isAdmin, isConsole, tab]);
 
-  useEffect(() => { document.body.classList.toggle('has-drawer-open', drawerOpen); }, [drawerOpen]);
+  // AdminLTE layout state lives on <body>, as AdminLTE's own script would set it.
+  const inShell = session !== 'loading' && session !== null && !session.mustChangePassword;
+  useEffect(() => {
+    const b = document.body.classList;
+    const on = (c: string, v: boolean) => b.toggle(c, v);
+    on('sidebar-mini', inShell); on('layout-fixed', inShell && layout.sidebarFixed); on('layout-navbar-fixed', inShell && layout.navbarFixed);
+    on('layout-footer-fixed', inShell && layout.footerFixed); on('text-sm', inShell && layout.bodySmall);
+    on('control-sidebar-slide-open', inShell && customizeOpen);
+    for (const c of [...b]) if (c.startsWith('accent-')) b.remove(c);
+    if (inShell && layout.accent) b.add(layout.accent);
+    on('sidebar-collapse', inShell && (isMobile ? !drawerOpen : collapsed));
+    on('sidebar-open', inShell && isMobile && drawerOpen);
+    on('dark-mode', theme === 'dark');
+  }, [inShell, isMobile, drawerOpen, collapsed, theme, layout, customizeOpen]);
+  const toggleSidebar = () => {
+    if (isMobile) { setDrawerOpen((v) => !v); return; }
+    setCollapsed((c) => { try { localStorage.setItem('vigan-sidebar', c ? 'full' : 'mini'); } catch { /* storage disabled */ } return !c; });
+  };
   useEffect(() => {
     if (!profileOpen) return;
     const close = () => setProfileOpen(false);
@@ -157,7 +194,7 @@ export default function App() {
   }, [profileOpen]);
 
   if (session === 'loading') {
-    return <div className="content" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}><span className="spinner" /></div>;
+    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}><span className="spinner-border text-primary" /></div>;
   }
   if (!session) return <LoginPage onLogin={setSession} />;
   if (session.mustChangePassword) {
@@ -188,9 +225,7 @@ export default function App() {
   const seedFor = (key: Tab) => (searchSeed?.tab === key ? searchSeed : null);
   const displayName = session.fullName || session.username;
 
-  // The one variable that makes each workspace look like its own place.
   const viewedOffice = isConsole && activeTab.startsWith('office:') ? offices.find((o) => o.id === activeTab.slice(7)) ?? null : null;
-  const hue = isOfficeStaff ? officeAppearance(office).hue : viewedOffice ? officeAppearance(viewedOffice).hue : ADMIN_HUE;
 
   let pageElement: JSX.Element = <div />;
   let crumbs: string[] = [];
@@ -199,9 +234,10 @@ export default function App() {
     const [kind, moduleId] = activeTab.split(':');
     const activeModule = modules?.find((m) => m.id === moduleId) ?? null;
     const officeName = office?.name ?? 'Office';
-    crumbs = [office ? shortName(office.name) : 'Office', ...(activeModule ? [activeModule.name] : []), kind === 'home' ? 'Home' : kind === 'charts' ? 'Charts' : kind === 'gaps' ? 'Program gaps' : kind === 'disaster' ? 'Disaster lists' : kind === 'renewals' ? 'Business renewals' : kind === 'sharing' ? 'Data sharing' : kind === 'intake' ? 'New registration' : 'Records'];
+    crumbs = [office ? shortName(office.name) : 'Office', ...(activeModule ? [activeModule.name] : []), kind === 'home' ? 'Dashboard' : kind === 'charts' ? 'Charts' : kind === 'files' ? 'Files' : kind === 'gaps' ? 'Program gaps' : kind === 'disaster' ? 'Disaster lists' : kind === 'renewals' ? 'Business renewals' : kind === 'sharing' ? 'Data sharing' : kind === 'intake' ? 'New registration' : 'Records'];
     if (officeLoadError != null) pageElement = <LoadError what="your office's programs" error={officeLoadError} onRetry={() => setOfficeAttempt((n) => n + 1)} />;
-    else if (!modules) pageElement = <div style={{ display: 'grid', placeItems: 'center', minHeight: 240 }}><span className="spinner" /></div>;
+    else if (!modules) pageElement = <div style={{ display: 'grid', placeItems: 'center', minHeight: 240 }}><span className="spinner-border text-primary" /></div>;
+    else if (kind === 'files') pageElement = <OfficeFilesPage officeId={officeId} />;
     else if (kind === 'gaps') pageElement = <ProgramGapsPage officeId={officeId} />;
     else if (kind === 'disaster') pageElement = <DisasterListsPage officeId={officeId} />;
     else if (kind === 'renewals') pageElement = <BusinessRenewalsPage officeId={officeId} />;
@@ -213,10 +249,9 @@ export default function App() {
           <VisualizationBoard title="Charts" officeScope={{ office, modules }} />
         </div>
       ) : (
-        <span className="spinner" />
+        <span className="spinner-border text-primary" />
       );
-    } else if (kind === 'home' || !activeModule) pageElement = <OfficeHomePage officeId={officeId} office={office} modules={modules} userName={displayName} onGo={selectTab}
-      searchBox={<TopbarSearch scope={{ kind: 'office', officeId, modules }} placeholder={`Search ${office ? shortName(office.name) : 'office'} records...`} onOpen={openSearch} />} />;
+    } else if (kind === 'home' || !activeModule) pageElement = <OfficeHomePage officeId={officeId} modules={modules} counts={counts} onGo={selectTab} />;
     else if (kind === 'records') {
       const seed = seedFor(activeTab);
       pageElement = <DynamicOfficeRecordsPage key={`${activeModule.id}:${seed?.n ?? 0}`} officeId={officeId} officeName={officeName} module={activeModule} initialQuery={seed?.q} onNew={() => selectTab(`intake:${activeModule.id}`)} onGo={(tab) => selectTab(tab as OfficeTab)} />;
@@ -232,107 +267,141 @@ export default function App() {
     pageElement = Page ? <Page key={seed?.n ?? 0} onNavigate={(t, f) => (f ? openSearch(t, f) : selectTab(t))} initialQuery={seed?.q} /> : <div />;
   }
 
-  const userCard = (
-    <div className="ws-usercard">
-      <button
-        type="button"
-        className="workspace"
-        aria-haspopup="menu"
-        aria-expanded={profileOpen}
-        onClick={(e) => { e.stopPropagation(); setProfileOpen((v) => !v); }}
-      >
-        <div className="workspace-avatar" style={{ background: MONOCHROME ? 'var(--primary)' : officeColor(hue, 'acc'), color: '#fff' }}>{initials(displayName)}</div>
-        <div className="workspace-text">
-          <div className="workspace-name">{displayName}</div>
-          <div className="workspace-role">{session.position || ROLE_LABEL[session.role]} · {session.username}</div>
-        </div>
-      </button>
-      {profileOpen && (
-        <div className="ws-usercard-menu" role="menu">
-          <button className="dd-menu-item danger" role="menuitem" onClick={() => { setProfileOpen(false); api.logout().finally(() => setSession(null)); }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
-            Sign out
-          </button>
-        </div>
-      )}
-    </div>
-  );
+  const user = {
+    name: displayName,
+    detail: isOfficeStaff ? session.position || ROLE_LABEL[session.role] : ROLE_LABEL[session.role],
+    initials: initials(displayName),
+  };
+  // The content header title: the page the crumbs end on; a program's
+  // records page is titled with the program.
+  const pageTitle = isOfficeStaff && crumbs.length === 3 && activeTab.startsWith('records:') ? crumbs[1]! : crumbs[crumbs.length - 1] ?? '';
 
   const searchScope = isOfficeStaff && session.officeId
     ? { kind: 'office' as const, officeId: session.officeId, modules: modules ?? [] }
     : { kind: 'admin' as const };
   const searchPlaceholder = isOfficeStaff ? `Search ${office ? shortName(office.name) : 'office'} records...` : 'Search all citizens...';
+  const signOut = () => { setProfileOpen(false); api.logout().finally(() => setSession(null)); };
 
   return (
-    <div className={MONOCHROME ? 'shell ws-mono' : 'shell'} data-workspace={isOfficeStaff ? office?.slug ?? 'office' : viewedOffice ? viewedOffice.slug : 'admin'} style={{ '--hue': hue } as React.CSSProperties}>
-      <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />
+    <LayoutContext.Provider value={layout}>
+    <div className="wrapper" data-workspace={isOfficeStaff ? office?.slug ?? 'office' : viewedOffice ? viewedOffice.slug : 'admin'}>
+      <nav className={`main-header navbar navbar-expand ${theme === 'dark' && layout.navbar === 'navbar-white navbar-light' ? 'navbar-dark' : layout.navbar}${layout.navbarSmall ? ' text-sm' : ''}${layout.navbarNoBorder ? ' border-bottom-0' : ''}`}>
+        <ul className="navbar-nav">
+          <li className="nav-item">
+            <a className="nav-link" href="#" role="button" aria-label={isMobile ? 'Open navigation' : collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+              onClick={(e) => { e.preventDefault(); toggleSidebar(); }}>
+              <Icon name="menu" size={18} />
+            </a>
+          </li>
+          <li className="nav-item d-none d-sm-inline-block">
+            <a href="#" className="nav-link" onClick={(e) => { e.preventDefault(); selectTab(isOfficeStaff ? 'home' : session.role === 'mayor' ? 'mayor' : 'dashboard'); }}>Home</a>
+          </li>
+        </ul>
+
+        <ul className="navbar-nav ml-auto">
+          {/* The search finds people by name, which not every account may see. */}
+          {access.names && (
+            <>
+              <li className="nav-item navbar-search">
+                <TopbarSearch scope={searchScope} placeholder={searchPlaceholder} onOpen={openSearch} onRequestMobile={() => setMobileSearchOpen(true)} />
+              </li>
+              <li className="nav-item d-md-none">
+                <a href="#" className="nav-link" role="button" aria-label={mobileSearchOpen ? 'Close search' : 'Search'} aria-expanded={mobileSearchOpen}
+                  onClick={(e) => { e.preventDefault(); setMobileSearchOpen((v) => !v); }}>
+                  <Icon name={mobileSearchOpen ? 'x' : 'search'} size={18} />
+                </a>
+              </li>
+            </>
+          )}
+          {/* The DPO and the mayor are told who accessed personal data (exports, shared data, after hours...) and of password resets on their accounts. */}
+          {(session.role === 'dpo' || session.role === 'mayor') && <li className="nav-item"><NotificationBell onOpenPrivacy={() => selectTab('privacy')} /></li>}
+          <li className="nav-item">
+            <a href="#" className="nav-link" role="button" aria-label="Help" onClick={(e) => { e.preventDefault(); setHelpOpen(true); }}>
+              <Icon name="help" size={18} /><span className="nav-text">Help</span>
+            </a>
+          </li>
+          <li className="nav-item">
+            <a href="#" className="nav-link" role="button" aria-label="Switch between light and dark mode" onClick={(e) => { e.preventDefault(); toggleTheme(); }}>
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+            </a>
+          </li>
+          <li className="nav-item">
+            <a href="#" className="nav-link" role="button" aria-label="Customize layout" aria-expanded={customizeOpen} title="Customize layout" onClick={(e) => { e.preventDefault(); setCustomizeOpen((v) => !v); }}>
+              <Icon name="grid" size={18} />
+            </a>
+          </li>
+          <li className={`nav-item dropdown${profileOpen ? ' show' : ''}`}>
+            <a href="#" className="nav-link" role="button" aria-haspopup="menu" aria-expanded={profileOpen}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setProfileOpen((v) => !v); }}>
+              <span className="nav-avatar" aria-hidden="true">{user.initials}</span>
+              <span className="nav-text">{displayName}</span>
+            </a>
+            {profileOpen && (
+              <div className="dropdown-menu dropdown-menu-right show" role="menu">
+                <span className="dropdown-item-text">
+                  <strong className="d-block">{displayName}</strong>
+                  <small className="text-muted">{session.position || ROLE_LABEL[session.role]} · {session.username}</small>
+                </span>
+                <div className="dropdown-divider" />
+                <button type="button" className="dropdown-item text-danger" role="menuitem" onClick={signOut}>
+                  <Icon name="logout" size={16} /> Sign out
+                </button>
+              </div>
+            )}
+          </li>
+        </ul>
+      </nav>
+
       {isOfficeStaff ? (
-        <OfficeSidebar office={office} modules={modules ?? []} activeTab={activeTab as OfficeTab} onSelect={selectTab} counts={counts} lists={officeLists} footer={userCard} />
+        <OfficeSidebar office={office} modules={modules ?? []} activeTab={activeTab as OfficeTab} onSelect={selectTab} counts={counts} lists={officeLists} user={user} />
       ) : (
-        <AdminSidebar activeTab={activeTab as AdminTab} onSelect={selectTab} offices={offices} queueCount={queueCount} footer={userCard} only={allowed}
+        <AdminSidebar activeTab={activeTab as AdminTab} onSelect={selectTab} offices={offices} queueCount={queueCount} user={user} only={allowed}
           tag={session.role === 'admin' ? 'Administration console' : session.role === 'dpo' ? 'Data Protection Officer' : session.role === 'mayor' ? 'City Mayor (read only)' : 'City view (view only)'} />
       )}
 
-      <div className="main">
-        <header className="d-topbar">
-          <div className="crumbs">
-            <button className="hamburger" aria-label="Open navigation" onClick={() => setDrawerOpen(true)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
-            </button>
-            {crumbs.map((c, i) => (
-              <span key={i} style={{ display: 'contents' }}>
-                {i > 0 && <svg className="sep" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>}
-                <span className={i === crumbs.length - 1 ? 'current' : undefined}>{c}</span>
-              </span>
-            ))}
-          </div>
-          <div className="topbar-actions">
-            {/* The search finds people by name, which not every account may see. */}
-            {access.names && (
-              <>
-                <TopbarSearch scope={searchScope} placeholder={searchPlaceholder} onOpen={openSearch} onRequestMobile={() => setMobileSearchOpen(true)} />
-                <button
-                  type="button"
-                  className="btn btn--ghost ws-topbar-btn ws-search-toggle"
-                  aria-label={mobileSearchOpen ? 'Close search' : 'Search'}
-                  aria-expanded={mobileSearchOpen}
-                  onClick={() => setMobileSearchOpen((v) => !v)}
-                >
-                  <Icon name={mobileSearchOpen ? 'x' : 'search'} size={18} />
-                </button>
-              </>
-            )}
-            {/* The DPO and the mayor are told who accessed personal data (exports, shared data, after hours...) and of password resets on their accounts. */}
-            {(session.role === 'dpo' || session.role === 'mayor') && <NotificationBell onOpenPrivacy={() => selectTab('privacy')} />}
-            <button className="btn btn--ghost ws-topbar-btn" aria-label="Help" onClick={() => setHelpOpen(true)}>
-              <Icon name="help" size={16} />
-              <span>Help</span>
-            </button>
-            <button className="btn btn--ghost ws-topbar-btn" onClick={toggleTheme} aria-label="Switch between light and dark mode">
-              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
-              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
-            </button>
-          </div>
-        </header>
+      <div className="content-wrapper">
         {mobileSearchOpen && access.names && (
-          <div className="ws-search-mobile" onKeyDown={(e) => e.key === 'Escape' && setMobileSearchOpen(false)}>
+          <div className="ws-search-mobile px-3 pt-3" onKeyDown={(e) => e.key === 'Escape' && setMobileSearchOpen(false)}>
             <TopbarSearch scope={searchScope} placeholder={searchPlaceholder} onOpen={openSearch} autoFocus />
           </div>
         )}
-
-        <main className="content"><AccessContext.Provider value={access}>{pageElement}</AccessContext.Provider></main>
-
-        {helpOpen && (
-          <Modal title="How this works" eyebrow={isOfficeStaff ? office?.name ?? 'Office' : CONSOLE_NAME[session.role]} onClose={() => setHelpOpen(false)}>
-            <HelpContent role={session.role} lists={officeLists} modules={modules ?? []} />
-          </Modal>
-        )}
-
-        <footer className="d-footer">
-          <div>Vigan City &middot; Unified Central Record Management System</div>
-          <div className="d-footer-meta"><span>{displayName}</span><span>{ROLE_LABEL[session.role]}</span></div>
-        </footer>
+        <div className="content-header">
+          <div className="container-fluid">
+            <div className="row mb-2">
+              <div className="col-sm-6"><h1 className="m-0">{pageTitle}</h1></div>
+              <div className="col-sm-6">
+                <ol className="breadcrumb float-sm-right">
+                  {crumbs.map((c, i) => (
+                    <li key={i} className={`breadcrumb-item${i === crumbs.length - 1 ? ' active' : ''}`} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c}</li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+        <section className="content">
+          <div className="container-fluid">
+            <AccessContext.Provider value={access}>{pageElement}</AccessContext.Provider>
+          </div>
+        </section>
       </div>
+
+      {helpOpen && (
+        <Modal title="How this works" eyebrow={isOfficeStaff ? office?.name ?? 'Office' : CONSOLE_NAME[session.role]} onClose={() => setHelpOpen(false)}>
+          <HelpContent role={session.role} lists={officeLists} modules={modules ?? []} />
+        </Modal>
+      )}
+
+      <ControlSidebar opts={layout} set={setLayout} reset={resetLayout} theme={theme} onTheme={toggleTheme} collapsed={collapsed} onCollapse={toggleSidebar} />
+
+      <footer className={`main-footer${layout.footerSmall ? ' text-sm' : ''}`}>
+        <strong>Vigan City</strong> · Unified Central Record Management System
+        <div className="float-right d-none d-sm-inline-block">{displayName} · {ROLE_LABEL[session.role]}</div>
+      </footer>
+
+      {/* AdminLTE's overlay: tapping outside the open sidebar on a phone closes it. */}
+      <div id="sidebar-overlay" onClick={() => setDrawerOpen(false)} />
     </div>
+    </LayoutContext.Provider>
   );
 }

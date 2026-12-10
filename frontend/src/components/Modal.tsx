@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 const openStack: object[] = [];
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -31,9 +31,13 @@ export function Modal({
   const token = useRef({});
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // Bootstrap stacks one modal at z-index 1050 over its backdrop at 1040;
+  // each nested one goes 20 higher so it covers the one under it.
+  const [depth] = useState(() => openStack.length);
   useEffect(() => {
     const me = token.current;
     openStack.push(me);
+    document.body.classList.add('modal-open');
     const opener = document.activeElement as HTMLElement | null;
     const el = panel.current;
     if (el && !el.contains(document.activeElement)) {
@@ -42,6 +46,7 @@ export function Modal({
     return () => {
       const i = openStack.lastIndexOf(me);
       if (i >= 0) openStack.splice(i, 1);
+      if (openStack.length === 0) document.body.classList.remove('modal-open');
       if (opener?.isConnected) opener.focus();
     };
   }, []);
@@ -62,23 +67,26 @@ export function Modal({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  const size = full ? ' modal-full' : wide ? ' modal-xl' : ' modal-lg';
   return (
-    <div className={`modal-backdrop${full ? ' is-full' : ''}`} onClick={onClose}>
-      <div ref={panel} className={`modal-panel${full ? ' is-full' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        style={wide && !full ? { maxWidth: 980 } : undefined} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div className="card-title-wrap">
-            {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-            <h3 className="card-title" id={titleId}>{title}</h3>
+    <>
+      <div className="modal-backdrop fade show" style={{ zIndex: 1040 + depth * 20 }} />
+      <div className="modal fade show d-block" style={{ zIndex: 1050 + depth * 20 }} onClick={onClose}>
+        <div className={`modal-dialog modal-dialog-scrollable${size}`} onClick={(e) => e.stopPropagation()}>
+          <div ref={panel} className="modal-content" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+            <div className="modal-header">
+              <div>
+                {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+                <h4 className="modal-title" id={titleId}>{title}</h4>
+              </div>
+              <button type="button" className="close" aria-label="Close" onClick={onClose}>
+                <span aria-hidden="true">&times;</span>
+              </button>
+            </div>
+            <div className="modal-body">{children}</div>
           </div>
-          <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
         </div>
-        <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </>
   );
 }

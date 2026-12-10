@@ -99,8 +99,8 @@ export function WidgetCard({
         )}
       </div>
 
-      {error && <div className="field-error">{error}</div>}
-      {rows === null && !error && <span className="spinner sm" />}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
+      {rows === null && !error && <span className="spinner-border spinner-border-sm " />}
 
       {rows && rows.length === 0 && (
         <p style={{ fontSize: 13, color: 'var(--t-muted)', textAlign: 'center', padding: '32px 0' }}>

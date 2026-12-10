@@ -1,17 +1,19 @@
-// Shared chart look, per reference/Anti-AI-UI charts.md ("premium minimal"):
-// colorblind-safe categorical palette (teal first, no purple), max 4 colored
-// series, horizontal dashed gridlines only, no axis/tick lines, tabular
-// numbers, a custom tooltip card, circle legend, donuts capped at 5 slices.
+// Shared chart look: AdminLTE 3's charts (Dashboard v3). AdminLTE's colors
+// in its order (primary blue first, then gray for the earlier period),
+// horizontal grid lines only, bold dark axis labels, a dark tooltip, square
+// legend, donuts capped at 5 slices.
 
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
-// Modified Okabe-Ito. Light values are the reference set; dark values are
-// the same hues lifted for the emerald dark surface.
+// AdminLTE / Bootstrap 4 colors: primary, success, warning, danger, info,
+// indigo; dark mode uses AdminLTE's dark-mode steps of the same hues.
+export const LTE_PRIMARY = '#007bff';
+export const LTE_GRAY = '#ced4da';
 const CATEGORICAL = {
-  light: ['#0F766E', '#0072B2', '#D55E00', '#CC79A7', '#E69F00', '#009E73'],
-  dark: ['#2DD4BF', '#56B4E9', '#F0884A', '#E3A3C9', '#F2C063', '#5FD3A5'],
+  light: ['#007bff', '#28a745', '#ffc107', '#dc3545', '#17a2b8', '#6610f2'],
+  dark: ['#3f8ef7', '#00bc8c', '#f39c12', '#e74c3c', '#3498db', '#7f5af0'],
 };
-const MUTED = { light: '#9CA3AF', dark: '#6F9C8D' };
+const MUTED = { light: '#ced4da', dark: '#6c757d' };
 export const MAX_COLORED_SERIES = 4;
 export const MAX_DONUT_SLICES = 5;
 
@@ -27,11 +29,11 @@ export function mutedColor(): string {
 }
 
 export const axisProps = {
-  tick: { fill: 'var(--t-muted)', fontSize: 12 },
+  tick: { fill: 'var(--chart-tick)', fontSize: 12, fontWeight: 700 },
   axisLine: false as const,
   tickLine: false as const,
 };
-export const gridProps = { stroke: 'var(--border-soft)', strokeDasharray: '4 4', vertical: false as const };
+export const gridProps = { stroke: 'var(--chart-grid)', vertical: false as const };
 
 // Donuts: largest 4 groups + "Other" once there are more than 5.
 export function capSlices<T extends { label: string; value: number }>(points: T[]): Array<{ label: string; value: number }> {
@@ -61,4 +63,4 @@ export function ChartTooltip({ active, payload, label }: { active?: boolean; pay
   );
 }
 
-export const legendProps = { iconType: 'circle' as const, iconSize: 8, wrapperStyle: { fontSize: 12, paddingTop: 8 } };
+export const legendProps = { iconType: 'square' as const, iconSize: 10, align: 'right' as const, wrapperStyle: { fontSize: 13, paddingTop: 8 } };

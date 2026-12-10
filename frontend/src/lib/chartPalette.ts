@@ -33,11 +33,11 @@ export function useChartTheme(): Theme {
 // folds to the neutral "Other" gray instead of a generated hue.
 export type Theme = 'light' | 'dark';
 
-// Same colorblind-safe Okabe-Ito set as lib/chartTheme (teal first, no
-// purple), so Insights and Visualizations read as one system. Six hues; a
+// Same AdminLTE set as lib/chartTheme, so Insights and Visualizations read
+// as one system. Six hues; a
 // 7th+ module folds to the neutral "Other" gray.
-const CATEGORICAL_LIGHT = ['#0F766E', '#0072B2', '#D55E00', '#CC79A7', '#E69F00', '#009E73'];
-const CATEGORICAL_DARK = ['#2DD4BF', '#56B4E9', '#F0884A', '#E3A3C9', '#F2C063', '#5FD3A5'];
+const CATEGORICAL_LIGHT = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#17a2b8', '#6610f2'];
+const CATEGORICAL_DARK = ['#3f8ef7', '#00bc8c', '#f39c12', '#e74c3c', '#3498db', '#7f5af0'];
 
 // Reuses the app's existing muted-text tokens rather than inventing a new
 // gray -- see adminator.css's --t-muted.

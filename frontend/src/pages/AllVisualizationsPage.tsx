@@ -189,7 +189,7 @@ export function VisualizationBoard({
       <div className="ws-page-head">
         <div className="grow">{title ? <h1>{title}</h1> : <h2 style={{ margin: 0, fontSize: 20 }}>Charts</h2>}</div>
         {!viewOnly && (
-          <button className="btn btn--primary btn--lg" onClick={() => setCreating(true)}>
+          <button className="btn btn-primary" onClick={() => setCreating(true)}>
             <Icon name="plus" size={16} strokeWidth={2.4} />
             Create visualization
           </button>
@@ -226,7 +226,7 @@ export function VisualizationBoard({
 
       <AsyncState error={error} loading={widgets === null} />
       {widgets && shown.length === 0 && (
-        <div className="ws-card ws-card--pad" style={{ color: 'var(--t-muted)' }}>
+        <div className="card card-body" style={{ color: 'var(--t-muted)' }}>
           {scoped.length === 0 ? 'No charts for this office yet. Create one from its programs.' : 'None of these charts are on the dashboard.'}
         </div>
       )}
@@ -234,7 +234,7 @@ export function VisualizationBoard({
       {shown.length > 0 && (
         <div className="ws-viz-grid">
           {shown.map((w) => (
-            <div key={w.id} className="ws-card ws-viz-card">
+            <div key={w.id} className="card ws-viz-card">
               <button type="button" className="ws-viz-open" onClick={() => open(w.id)} aria-label={`Open ${w.title}`}>
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 16 }}>
@@ -276,7 +276,7 @@ export function VisualizationBoard({
                 <>
                   <button
                     type="button"
-                    className="btn btn--ghost ws-topbar-btn"
+                    className="btn btn-default ws-topbar-btn"
                     onClick={() => {
                       setEditingWidget(opened);
                       open(null);
@@ -284,7 +284,7 @@ export function VisualizationBoard({
                   >
                     Edit
                   </button>
-                  <button type="button" className="btn btn--ghost ws-topbar-btn" style={{ color: 'var(--danger)' }} onClick={() => handleDelete(opened)}>
+                  <button type="button" className="btn btn-default ws-topbar-btn" style={{ color: 'var(--danger)' }} onClick={() => handleDelete(opened)}>
                     Delete
                   </button>
                 </>

@@ -57,7 +57,7 @@ export function LinkRegistryDialog({ officeId, module, onClose, onLinked }: {
     <Modal title="Link to the City Citizen Registry" eyebrow={module.name} wide onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {error != null && <LoadError what="possible matches" error={error} onRetry={reload} />}
-        {error == null && !data && <span className="spinner" />}
+        {error == null && !data && <span className="spinner-border text-primary" />}
         {data && (
           <>
             <p style={{ margin: 0 }}>
@@ -69,10 +69,10 @@ export function LinkRegistryDialog({ officeId, module, onClose, onLinked }: {
             {data.sure > 0 && (
               <div className="lr-sure">
                 <span><strong>{data.sure.toLocaleString()}</strong> {data.sure === 1 ? 'match is' : 'matches are'} certain: same name and same birthdate, and only one such citizen.</span>
-                <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={linkSure}>{busy === 'sure' ? 'Linking...' : `Link ${data.sure.toLocaleString()} certain ${data.sure === 1 ? 'match' : 'matches'}`}</button>
+                <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={linkSure}>{busy === 'sure' ? 'Linking...' : `Link ${data.sure.toLocaleString()} certain ${data.sure === 1 ? 'match' : 'matches'}`}</button>
               </div>
             )}
-            {message && <div className={`alert ${message.kind === 'ok' ? 'success' : 'danger'}`}><div className="body">{message.text}</div></div>}
+            {message && <div className={`alert alert-${message.kind === 'ok' ? 'success' : 'danger'}`}><div className="body">{message.text}</div></div>}
             {data.items.length > 0 && (
               <p className="ws-kpi-sub" style={{ margin: 0 }}>A name alone does not prove it is the same person. Compare birthdate and barangay, and link only when sure.</p>
             )}
@@ -95,7 +95,7 @@ export function LinkRegistryDialog({ officeId, module, onClose, onLinked }: {
                           </div>
                           <div className="lr-meta">{[c.bdate ? `born ${c.bdate}` : 'no birthdate', c.barangay ?? 'no barangay', c.programs.length ? `in your ${c.programs.slice(0, 3).join(', ')}${c.programs.length > 3 ? ` and ${c.programs.length - 3} more` : ''}` : 'in none of your programs'].join(' · ')}</div>
                         </div>
-                        <button type="button" className="btn btn--ghost" disabled={busy !== null} onClick={() => link(row.recordId, c.personKey)}>
+                        <button type="button" className="btn btn-default" disabled={busy !== null} onClick={() => link(row.recordId, c.personKey)}>
                           {busy === row.recordId ? 'Linking...' : 'Same person: link'}
                         </button>
                       </div>

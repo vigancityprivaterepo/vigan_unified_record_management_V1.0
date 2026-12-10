@@ -58,20 +58,19 @@ export function ThresholdSettingsSection() {
 
   return (
     <div className="card">
-      <div className="card-head">
+      <div className="card-header">
         <div className="card-title-wrap">
           <h3 className="card-title">Duplicate-matching thresholds</h3>
           <p className="card-desc">
-            Controls how close two registrations must be before they are treated as the same citizen. Takes effect
-            immediately, no deploy needed.
+            How close two registrations must be before they are treated as the same citizen.
           </p>
         </div>
       </div>
 
-      {settings === null && !error && <span className="spinner" />}
+      {settings === null && !error && <span className="spinner-border text-primary" />}
       {settings && (
         <form onSubmit={handleSave} style={{ maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="threshold">
               Fuzzy-match threshold (0-1)
             </label>
@@ -81,13 +80,13 @@ export function ThresholdSettingsSection() {
               min="0"
               max="1"
               step="0.01"
-              className="input"
+              className="form-control"
               value={threshold}
               onChange={(e) => setThreshold(e.target.value)}
               required
             />
           </div>
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="tolerance">
               Birthdate tolerance (days)
             </label>
@@ -96,16 +95,16 @@ export function ThresholdSettingsSection() {
               type="number"
               min="0"
               step="1"
-              className="input"
+              className="form-control"
               value={toleranceDays}
               onChange={(e) => setToleranceDays(e.target.value)}
               required
             />
           </div>
-          {error && <div className="field-error">{error}</div>}
-          {saved && <span className="badge success">{saved}</span>}
+          {error && <div className="invalid-feedback d-block">{error}</div>}
+          {saved && <span className="badge badge-success">{saved}</span>}
           <div className="form-actions">
-            <button type="submit" className="btn btn--primary" disabled={saving}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? 'Saving...' : 'Save'}
             </button>
           </div>

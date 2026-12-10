@@ -59,6 +59,8 @@ const PERSONAL: RegExp[] = [
   /^\/offices\/[^/]+\/business-renewals\/list/,
   /^\/offices\/[^/]+\/widgets\/[^/]+\/explore\/records/,
   /^\/offices\/[^/]+\/data-shares(\/|$)/,
+  // An office's own files: scanned letters and reports can name anyone.
+  /^\/offices\/[^/]+\/(files|folders)(\/|$)/,
 ];
 export const isPersonal = (url: string) => PERSONAL.some((re) => re.test(pathOf(url)));
 

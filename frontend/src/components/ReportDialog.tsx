@@ -107,9 +107,9 @@ export function ReportDialog({ officeId, officeName, module, onClose }: {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="rp-range">
           <label className="field-label" htmlFor="rp-from" style={{ margin: 0 }}>From</label>
-          <input id="rp-from" className="input" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+          <input id="rp-from" className="form-control" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
           <label className="field-label" htmlFor="rp-to" style={{ margin: 0 }}>To</label>
-          <input id="rp-to" className="input" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+          <input id="rp-to" className="form-control" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
           <span className="rp-presets">
             <button type="button" className="ws-chip" onClick={() => preset('month')}>This month</button>
             <button type="button" className="ws-chip" onClick={() => preset('last')}>Last month</button>
@@ -118,9 +118,9 @@ export function ReportDialog({ officeId, officeName, module, onClose }: {
             <button type="button" className="ws-chip" onClick={() => preset('all')}>All time</button>
           </span>
         </div>
-        {from > to && <p className="field-error" style={{ margin: 0 }}>The start date must come before the end date.</p>}
+        {from > to && <p className="invalid-feedback d-block" style={{ margin: 0 }}>The start date must come before the end date.</p>}
         {error != null && <LoadError what="the report" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-        {error == null && !report && from <= to && <span className="spinner" />}
+        {error == null && !report && from <= to && <span className="spinner-border text-primary" />}
         {report && (
           <>
             {report.sample > 0 && <p className="ws-note">{report.sample} of these records are sample data, so this report is not real yet.</p>}
@@ -134,23 +134,23 @@ export function ReportDialog({ officeId, officeName, module, onClose }: {
             {report.byField.length >= 2 && (
               <div className="rp-cross-pick">
                 <span className="field-label" style={{ margin: 0 }}>Two-way table</span>
-                <select className="select" aria-label="Rows" value={rowKey} onChange={(e) => setCross(`${e.target.value},${colKey === e.target.value ? '' : colKey}`)}>
+                <select className="form-control" aria-label="Rows" value={rowKey} onChange={(e) => setCross(`${e.target.value},${colKey === e.target.value ? '' : colKey}`)}>
                   <option value="">Rows: none</option>
                   {report.byField.map((f) => <option key={f.key} value={f.key}>Rows: {f.label}</option>)}
                 </select>
                 <span aria-hidden="true">by</span>
-                <select className="select" aria-label="Columns" value={colKey} onChange={(e) => setCross(`${rowKey},${e.target.value}`)}>
+                <select className="form-control" aria-label="Columns" value={colKey} onChange={(e) => setCross(`${rowKey},${e.target.value}`)}>
                   <option value="">Columns: none</option>
                   {report.byField.filter((f) => f.key !== rowKey).map((f) => <option key={f.key} value={f.key}>Columns: {f.label}</option>)}
                 </select>
-                {cross.replace(',', '') && <button type="button" className="btn btn--ghost btn--sm" onClick={() => setCross('')}>Clear</button>}
+                {cross.replace(',', '') && <button type="button" className="btn btn-default btn-sm" onClick={() => setCross('')}>Clear</button>}
               </div>
             )}
             <ReportBody report={report} sections={shown} showNumbers={showNumbers} />
-            {exportError && <div className="alert danger"><div className="body">{exportError}</div></div>}
+            {exportError && <div className="alert alert-danger"><div className="body">{exportError}</div></div>}
             <div className="form-actions">
-              <button type="button" className="btn btn--primary" disabled={!report.total} onClick={() => setPrinting(true)}>Print report</button>
-              <button type="button" className="btn btn--ghost" disabled={!report.total} onClick={exportCsv}><Icon name="download" size={16} /> Export CSV</button>
+              <button type="button" className="btn btn-primary" disabled={!report.total} onClick={() => setPrinting(true)}>Print report</button>
+              <button type="button" className="btn btn-default" disabled={!report.total} onClick={exportCsv}><Icon name="download" size={16} /> Export CSV</button>
             </div>
             <p className="ws-kpi-sub" style={{ margin: 0 }}>
               Counts records registered in this program between the two dates{report.aboutPeople ? '. Age group is the age at the end of the period' : ''}.
@@ -188,8 +188,8 @@ function CrossTable({ cross }: { cross: NonNullable<ProgramReport['cross']> }) {
   return (
     <div>
       <h3 className="in-sub" style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 600 }}>{cross.rowLabel} by {cross.colLabel}</h3>
-      <div className="table-scroll">
-        <table className="table rp-cross">
+      <div className="table-responsive">
+        <table className="table table-hover rp-cross">
           <thead><tr><th>{cross.rowLabel}</th>{cross.cols.map((c) => <th key={c}>{c}</th>)}<th>Total</th></tr></thead>
           <tbody>
             {cross.rows.map((r) => (

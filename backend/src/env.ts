@@ -79,13 +79,18 @@ export const env = {
   // The connection to the AICS system (services/aicsBridge.ts): its
   // Integration API address, e.g. http://aics-server:5101/api/integration/v1,
   // and the key its administrator issued. Null (off) unless both are set.
-  get aicsBridge(): { url: string; key: string; intervalMinutes: number } | null {
+  // AICS_BRIDGE_CA_FILE: the PEM certificate of the CA that signed AICS's
+  // HTTPS certificate (e.g. the city's internal root CA), when it is not a
+  // public CA. Node then trusts it for AICS calls only.
+  get aicsBridge(): { url: string; key: string; intervalMinutes: number; ca: string | null } | null {
     const url = (process.env.AICS_BRIDGE_URL ?? '').trim().replace(/\/+$/, '');
     const keyFile = process.env.AICS_BRIDGE_KEY_FILE;
     const key = (keyFile ? fs.readFileSync(keyFile, 'utf-8') : process.env.AICS_BRIDGE_KEY ?? '').trim();
     if (!url || !key) return null;
     const minutes = Number(process.env.AICS_BRIDGE_INTERVAL_MINUTES ?? 15);
-    return { url, key, intervalMinutes: Number.isFinite(minutes) && minutes >= 1 ? minutes : 15 };
+    const caFile = (process.env.AICS_BRIDGE_CA_FILE ?? '').trim();
+    const ca = caFile ? fs.readFileSync(caFile, 'utf-8') : null;
+    return { url, key, intervalMinutes: Number.isFinite(minutes) && minutes >= 1 ? minutes : 15, ca };
   },
 
   // In Docker, built from DATABASE_HOST/PORT/NAME/USER + the DB_PASSWORD

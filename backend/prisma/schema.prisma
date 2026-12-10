@@ -153,6 +153,8 @@ model Office {
 
   modules       OfficeModule[]
   staffAccounts StaffAccount[]
+  folders       OfficeFolder[]
+  files         OfficeFile[]
 
   @@map("office")
 }
@@ -612,4 +614,53 @@ model DataShare {
 
   @@index([requestingOfficeId])
   @@map("data_share")
+}
+
+// An office's own documents (memos, letters, reports, contracts, scans),
+// apart from the records it keeps about citizens. One level of folders per
+// office. Nothing is deleted: archiving hides a file or folder and the
+// stored file stays. See routes/officeFiles.ts.
+model OfficeFolder {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  officeId   String   @map("office_id") @db.Uuid
+  name       String
+  isArchived Boolean  @default(false) @map("is_archived")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  createdBy  String?  @map("created_by") @db.Uuid
+
+  office Office       @relation(fields: [officeId], references: [id])
+  files  OfficeFile[]
+
+  // A partial unique index (name per office, among folders not archived)
+  // exists only in SQL. See 20261210090000_office_files.
+  @@index([officeId])
+  @@map("office_folder")
+}
+
+model OfficeFile {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  officeId     String    @map("office_id") @db.Uuid
+  folderId     String?   @map("folder_id") @db.Uuid
+  title        String
+  docType      String    @map("doc_type")
+  docDate      DateTime? @map("doc_date") @db.Date
+  referenceNo  String?   @map("reference_no")
+  tags         String[]  @default([])
+  objectKey    String    @map("object_key")
+  originalName String    @map("original_name")
+  mimeType     String    @map("mime_type")
+  sizeBytes    Int       @map("size_bytes")
+  isArchived   Boolean   @default(false) @map("is_archived")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  createdBy    String?   @map("created_by") @db.Uuid
+  updatedBy    String?   @map("updated_by") @db.Uuid
+
+  office Office        @relation(fields: [officeId], references: [id])
+  folder OfficeFolder? @relation(fields: [folderId], references: [id])
+
+  @@index([officeId, createdAt(sort: Desc)])
+  @@index([folderId])
+  @@map("office_file")
 }

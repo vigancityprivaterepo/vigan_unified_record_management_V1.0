@@ -6,6 +6,7 @@ import { api, type Office, type OfficeModule } from '@/lib/api';
 import { useAccess } from '@/lib/viewOnly';
 import { VisualizationBoard } from '@/pages/AllVisualizationsPage';
 import { DynamicOfficeRecordsPage } from '@/pages/DynamicOfficeRecordsPage';
+import { OfficeFilesPage } from '@/pages/OfficeFilesPage';
 
 
 export function AdminOfficeWorkspacePage({ office }: { office: Office }) {
@@ -15,7 +16,7 @@ export function AdminOfficeWorkspacePage({ office }: { office: Office }) {
   const access = useAccess();
   const [modules, setModules] = useState<OfficeModule[] | null>(null);
   const [active, setActive] = useState(0);
-  const [view, setView] = useState<'records' | 'charts'>(access.names ? 'records' : 'charts');
+  const [view, setView] = useState<'records' | 'charts' | 'files'>(access.names ? 'records' : 'charts');
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState(0);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -27,7 +28,7 @@ export function AdminOfficeWorkspacePage({ office }: { office: Office }) {
   }, [office.id, attempt]);
 
   if (loadError != null) return <LoadError what={`${office.name}'s programs`} error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!modules) return <span className="spinner" />;
+  if (!modules) return <span className="spinner-border text-primary" />;
   const current = modules[Math.min(active, modules.length - 1)];
   const picksProgram = modules.length > 1 && (view === 'records' || access.edit);
 
@@ -37,6 +38,8 @@ export function AdminOfficeWorkspacePage({ office }: { office: Office }) {
         <div className="ws-seg" role="tablist" aria-label="Workspace view">
           {access.names && <button type="button" role="tab" aria-selected={view === 'records'} className={view === 'records' ? 'is-on' : ''} onClick={() => setView('records')}>Records</button>}
           <button type="button" role="tab" aria-selected={view === 'charts'} className={view === 'charts' ? 'is-on' : ''} onClick={() => setView('charts')}>Charts</button>
+          {/* The office's own documents: read only, downloads for the DPO. */}
+          {access.names && <button type="button" role="tab" aria-selected={view === 'files'} className={view === 'files' ? 'is-on' : ''} onClick={() => setView('files')}>Files</button>}
         </div>
         {picksProgram && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -46,15 +49,16 @@ export function AdminOfficeWorkspacePage({ office }: { office: Office }) {
           </div>
         )}
         {access.edit && current && (
-          <button type="button" className="btn btn--ghost btn--lg" style={{ marginLeft: 'auto' }} onClick={() => setImporting(true)}>
+          <button type="button" className="btn btn-default" style={{ marginLeft: 'auto' }} onClick={() => setImporting(true)}>
             <Icon name="list" size={16} />
             Import into {current.name}
           </button>
         )}
       </div>
       {imported > 0 && !access.names && (
-        <div className="alert success"><div className="body">Import finished. The office sees the new records in its own workspace.</div></div>
+        <div className="alert alert-success"><div className="body">Import finished. The office sees the new records in its own workspace.</div></div>
       )}
+      {view === 'files' && <OfficeFilesPage officeId={office.id} readOnly canDownload={access.exports} />}
       {view === 'charts' && <VisualizationBoard key={imported} lockedOffice={office.name} />}
       {view === 'records' && !current && <p style={{ color: 'var(--t-muted)' }}>This office has no programs yet.</p>}
       {view === 'records' && current && (

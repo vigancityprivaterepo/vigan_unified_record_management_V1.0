@@ -42,3 +42,6 @@ reference/Anti-AI-UI/
 # Real personal data handed over by offices (RA 10173): never commit.
 *.xlsx
 *.xls
+
+# Local copies of private CA certificates (e.g. AICS_BRIDGE_CA_FILE)
+backend/certs/

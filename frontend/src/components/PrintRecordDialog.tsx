@@ -82,7 +82,7 @@ export function PrintRecordDialog({ officeId, officeModule, fields, recordId, pe
   return (
     <Modal title="Print certificate or ID" eyebrow={`${officeModule.name} · ${personName}`} onClose={onClose}>
       <form onSubmit={handlePrint} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="field">
+        <div className="form-group">
           <span className="field-label">What to print</span>
           <div className="ws-seg" role="group" aria-label="What to print" style={{ alignSelf: 'flex-start' }}>
             <button type="button" className={kind === 'certificate' ? 'is-on' : ''} onClick={() => setKind('certificate')}>Certification</button>
@@ -91,29 +91,29 @@ export function PrintRecordDialog({ officeId, officeModule, fields, recordId, pe
           {!idField && <p className="ws-kpi-sub" style={{ margin: '6px 0 0' }}>An ID card is offered for programs that record an ID number.</p>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="pr-signatory">Signed by</label>
-            <input id="pr-signatory" className="input" value={signatory} onChange={(e) => setSignatory(e.target.value)} placeholder="Name of the office head" maxLength={120} />
+            <input id="pr-signatory" className="form-control" value={signatory} onChange={(e) => setSignatory(e.target.value)} placeholder="Name of the office head" maxLength={120} />
           </div>
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="pr-position">Position</label>
-            <input id="pr-position" className="input" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="City Social Welfare and Development Officer" maxLength={120} />
+            <input id="pr-position" className="form-control" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="City Social Welfare and Development Officer" maxLength={120} />
           </div>
         </div>
         {kind === 'certificate' && (
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="pr-purpose">Issued for</label>
-            <input id="pr-purpose" className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={200} />
+            <input id="pr-purpose" className="form-control" value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={200} />
           </div>
         )}
         <p className="ws-kpi-sub" style={{ margin: 0 }}>
           Printing is recorded in the audit log with your name. The signatory is remembered on this computer.
           {kind === 'id_card' && ' The card is standard size (85.6 by 54 mm), front and back side by side: print at 100% scale, cut and fold.'}
         </p>
-        {error && <div className="alert danger"><div className="body">{error}</div></div>}
+        {error && <div className="alert alert-danger"><div className="body">{error}</div></div>}
         <div className="form-actions">
-          <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? 'Preparing...' : 'Print'}</button>
-          <button type="button" className="btn btn--ghost" onClick={onClose}>Close</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Preparing...' : 'Print'}</button>
+          <button type="button" className="btn btn-default" onClick={onClose}>Close</button>
         </div>
       </form>
       {sheet && <Sheet sheet={sheet} signatory={signatory} position={position} purpose={purpose} onDone={() => setSheet(null)} />}

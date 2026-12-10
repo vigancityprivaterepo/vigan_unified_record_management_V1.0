@@ -30,7 +30,7 @@ function Person({ person, busy, onKeep }: { person: DuplicateCitizen; busy: bool
       <ul style={{ fontSize: 13, color: 'var(--t-muted)', display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
         {facts.map((fact) => <li key={fact} style={{ overflowWrap: 'anywhere' }}>{fact}</li>)}
       </ul>
-      <button type="button" className="btn btn--primary btn--sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={onKeep}>
+      <button type="button" className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={onKeep}>
         Same person: keep this one
       </button>
     </div>
@@ -78,14 +78,11 @@ export function RegistryDuplicates() {
     <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
         <h2 className="card-title">Possible duplicates in the registry</h2>
-        <p className="card-desc">
-          Citizens already saved who look like the same person.
-          {result && result.total > 0 ? ` ${result.total.toLocaleString()} to check.` : ''}
-        </p>
+        {result && result.total > 0 && <p className="card-desc">{result.total.toLocaleString()} to check</p>}
       </div>
 
-      {error && <div className="field-error">{error}</div>}
-      {result === null && !error && <span className="spinner" />}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
+      {result === null && !error && <span className="spinner-border text-primary" />}
       {result?.total === 0 && <p style={{ color: 'var(--t-muted)', fontSize: 13 }}>No possible duplicates found.</p>}
 
       {result?.items.map((pair) => {
@@ -98,7 +95,7 @@ export function RegistryDuplicates() {
               <Person person={pair.b} busy={busy === key} onKeep={() => keep(pair, pair.b, pair.a)} />
             </div>
             <div style={{ borderTop: '1px solid var(--border-soft)', paddingTop: 14 }}>
-              <button type="button" className="btn btn--ghost btn--sm" disabled={busy === key} onClick={() => void decide(pair, () => api.markCitizensDistinct(pair.a.personKey, pair.b.personKey))}>
+              <button type="button" className="btn btn-default btn-sm" disabled={busy === key} onClick={() => void decide(pair, () => api.markCitizensDistinct(pair.a.personKey, pair.b.personKey))}>
                 Different people
               </button>
             </div>

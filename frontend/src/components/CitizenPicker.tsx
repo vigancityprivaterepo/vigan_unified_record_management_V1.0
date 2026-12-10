@@ -61,18 +61,18 @@ export function CitizenPicker({
     <div>
       <form onSubmit={handleSearch} style={{ display: 'flex', gap: 8 }}>
         <input
-          className="input"
+          className="form-control"
           placeholder={placeholder ?? 'Search last or first name...'}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <button type="submit" className="btn btn--ghost btn--sm" style={{ flexShrink: 0 }}>
+        <button type="submit" className="btn btn-default btn-sm" style={{ flexShrink: 0 }}>
           Search
         </button>
       </form>
 
       {error && (
-        <div className="field-error" style={{ marginTop: 8 }}>
+        <div className="invalid-feedback d-block" style={{ marginTop: 8 }}>
           {error}
         </div>
       )}

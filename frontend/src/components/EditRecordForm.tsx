@@ -80,7 +80,7 @@ export function EditRecordForm({
   return (
     <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {record.citizen && officeModule.collectPersonInfo && (
-        <div className="alert info">
+        <div className="alert alert-info">
           <div className="body">
             This record is linked to a registered citizen. To fix their name or birthdate, ask an administrator to
             correct it in Citizens, since it's shared with every office.
@@ -90,49 +90,49 @@ export function EditRecordForm({
 
       {canEditPerson && (
         <div className="form-grid">
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="edit-lname">Last name</label>
-            <input id="edit-lname" className="input" value={person.lname} onChange={(e) => setPerson((p) => ({ ...p, lname: e.target.value }))} />
+            <input id="edit-lname" className="form-control" value={person.lname} onChange={(e) => setPerson((p) => ({ ...p, lname: e.target.value }))} />
           </div>
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="edit-fname">First name</label>
-            <input id="edit-fname" className="input" value={person.fname} onChange={(e) => setPerson((p) => ({ ...p, fname: e.target.value }))} />
+            <input id="edit-fname" className="form-control" value={person.fname} onChange={(e) => setPerson((p) => ({ ...p, fname: e.target.value }))} />
           </div>
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="edit-mname">Middle name</label>
-            <input id="edit-mname" className="input" value={person.mname} onChange={(e) => setPerson((p) => ({ ...p, mname: e.target.value }))} />
+            <input id="edit-mname" className="form-control" value={person.mname} onChange={(e) => setPerson((p) => ({ ...p, mname: e.target.value }))} />
           </div>
-          <div className="field">
+          <div className="form-group">
             <label className="field-label" htmlFor="edit-bdate">Birthdate</label>
-            <input id="edit-bdate" type="date" className="input" value={person.bdate} onChange={(e) => setPerson((p) => ({ ...p, bdate: e.target.value }))} />
+            <input id="edit-bdate" type="date" className="form-control" value={person.bdate} onChange={(e) => setPerson((p) => ({ ...p, bdate: e.target.value }))} />
           </div>
         </div>
       )}
 
       <DynamicExtraFields fields={editable} values={values} onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))} />
 
-      <div className="field">
+      <div className="form-group">
         <label className="field-label" htmlFor="edit-reason">
           Reason for the correction<span className="req">*</span>
         </label>
         <input
           id="edit-reason"
-          className="input"
+          className="form-control"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="e.g. Wrong OSCA ID typed at intake"
           minLength={3}
           required
         />
-        <span className="field-hint">Saved to the audit trail with the old and new values.</span>
+        <span className="form-text text-muted">Saved to the audit trail with the old and new values.</span>
       </div>
 
-      {error && <div className="field-error">{error}</div>}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving || reason.trim().length < 3}>
+        <button type="submit" className="btn btn-primary" disabled={saving || reason.trim().length < 3}>
           {saving ? 'Saving...' : 'Save correction'}
         </button>
-        <button type="button" className="btn btn--ghost" onClick={onCancel}>
+        <button type="button" className="btn btn-default" onClick={onCancel}>
           Cancel
         </button>
       </div>

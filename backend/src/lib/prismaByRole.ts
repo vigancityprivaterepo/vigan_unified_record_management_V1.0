@@ -1,5 +1,6 @@
 import { PrismaClient, type StaffRole } from '@prisma/client';
 import { env } from '../env';
+import { TRANSACTION_OPTIONS } from './prisma';
 
 // One PrismaClient (one connection pool) per RBAC role, created lazily and
 // reused -- office route handlers use the client matching the
@@ -17,7 +18,7 @@ export function getPrismaForRole(role: StaffRole): PrismaClient {
   const dbRole = role === 'viewer' || role === 'dpo' || role === 'mayor' ? 'admin' : role;
   let client = clients.get(dbRole);
   if (!client) {
-    client = new PrismaClient({ datasources: { db: { url: env.databaseUrlForRole(dbRole) } } });
+    client = new PrismaClient({ datasources: { db: { url: env.databaseUrlForRole(dbRole) } }, transactionOptions: TRANSACTION_OPTIONS });
     clients.set(dbRole, client);
   }
   return client;

@@ -56,7 +56,7 @@ export function ReadyRules({ programs, rules, onAdded }: { programs: Program[]; 
     <section className="rr">
       <h3>Ready-made rules</h3>
       <p className="rr-muted">Common checks for Vigan's programs. Add one with a click; you can edit or switch it off later.</p>
-      {error && <div className="alert danger"><div className="body">{error}</div></div>}
+      {error && <div className="alert alert-danger"><div className="body">{error}</div></div>}
       <ul className="rr-list">
         {offer.map((x) => (
           <li key={x.t.name}>
@@ -64,7 +64,7 @@ export function ReadyRules({ programs, rules, onAdded }: { programs: Program[]; 
               <strong>{x.t.name}</strong>
               <span className="rr-muted">{x.t.why} Program: {x.target!.officeName} · {x.target!.name}{x.source ? `; found in ${x.source.name}` : ''}.</span>
             </span>
-            <button type="button" className="btn btn--ghost" disabled={busy !== null} onClick={() => add(x)}>{busy === x.t.name ? 'Adding...' : 'Add'}</button>
+            <button type="button" className="btn btn-default" disabled={busy !== null} onClick={() => add(x)}>{busy === x.t.name ? 'Adding...' : 'Add'}</button>
           </li>
         ))}
       </ul>

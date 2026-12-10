@@ -63,7 +63,7 @@ export function RecordDetailsDialog({ officeId, officeModule, fields, recordId, 
   return (
     <Modal title={name || 'Record'} eyebrow={officeModule.name} onClose={onClose} wide>
       {error != null && <LoadError what="this record" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {error == null && !d && <span className="spinner" />}
+      {error == null && !d && <span className="spinner-border text-primary" />}
       {d && r && (
         <div className="rd">
           <div className="rd-head">
@@ -76,9 +76,9 @@ export function RecordDetailsDialog({ officeId, officeModule, fields, recordId, 
 
           {!readOnly && !r.isArchived && (
             <div className="rd-actions">
-              <button type="button" className="btn btn--primary" onClick={() => onEdit(r)}>Edit</button>
-              {r.citizen && canPrint && <button type="button" className="btn btn--ghost" onClick={() => onPrint(r)}>Print certificate or ID</button>}
-              <button type="button" className="btn btn--ghost rd-danger" onClick={() => onArchive(r)}>Archive</button>
+              <button type="button" className="btn btn-primary" onClick={() => onEdit(r)}>Edit</button>
+              {r.citizen && canPrint && <button type="button" className="btn btn-default" onClick={() => onPrint(r)}>Print certificate or ID</button>}
+              <button type="button" className="btn btn-default rd-danger" onClick={() => onArchive(r)}>Archive</button>
             </div>
           )}
 
@@ -87,7 +87,7 @@ export function RecordDetailsDialog({ officeId, officeModule, fields, recordId, 
               <h3>Match to a resident</h3>
               <p className="rd-muted">This record is not tied to anyone in the city registry yet. If one of these is the same person, choose them.</p>
               {d.candidates.length === 0 && <p className="rd-muted">No resident with a similar name. Leave it for now, or register the person first.</p>}
-              {matchError && <div className="alert danger"><div className="body">{matchError}</div></div>}
+              {matchError && <div className="alert alert-danger"><div className="body">{matchError}</div></div>}
               <ul className="rd-list">
                 {d.candidates.map((c) => (
                   <li key={c.personKey}>
@@ -99,7 +99,7 @@ export function RecordDetailsDialog({ officeId, officeModule, fields, recordId, 
                       </span>
                     </span>
                     {!readOnly && (
-                      <button type="button" className="btn btn--ghost" disabled={matching !== null} onClick={() => match(c.personKey)}>
+                      <button type="button" className="btn btn-default" disabled={matching !== null} onClick={() => match(c.personKey)}>
                         {matching === c.personKey ? 'Saving...' : 'This is the person'}
                       </button>
                     )}

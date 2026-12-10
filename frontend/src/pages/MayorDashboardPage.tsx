@@ -61,7 +61,7 @@ export function MayorDashboardPage() {
       <h1 className="md-title">Who needs help</h1>
 
       {error != null && <LoadError what="the list" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {!data && error == null && <span className="spinner" />}
+      {!data && error == null && <span className="spinner-border text-primary" />}
 
       {s && (
         <section className="md-hero" aria-label="Summary">
@@ -92,17 +92,17 @@ export function MayorDashboardPage() {
               );
             })}
           </div>
-          {!allBarangays && <button type="button" className="btn btn--ghost md-heat-all" onClick={() => setAllBarangays(true)}>Show all {barangays.length} barangays</button>}
+          {!allBarangays && <button type="button" className="btn btn-default md-heat-all" onClick={() => setAllBarangays(true)}>Show all {barangays.length} barangays</button>}
         </section>
       )}
 
       <form className="md-find" onSubmit={(e) => { e.preventDefault(); filter({ q: search.trim() || undefined }); }}>
-        <input className="input" type="search" placeholder="Search a name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search a name" />
-        <select className="select" value={f.barangayCode ?? ''} onChange={(e) => filter({ barangayCode: e.target.value || undefined })} aria-label="Barangay">
+        <input className="form-control" type="search" placeholder="Search a name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search a name" />
+        <select className="form-control" value={f.barangayCode ?? ''} onChange={(e) => filter({ barangayCode: e.target.value || undefined })} aria-label="Barangay">
           <option value="">All barangays</option>
           {barangays.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
-        <button type="submit" className="btn btn--primary">Search</button>
+        <button type="submit" className="btn btn-primary">Search</button>
       </form>
 
       {data && items.length === 0 && <p className="oh-empty">{f.q || f.barangayCode ? 'Nobody found.' : 'Nobody is overlooked right now.'}</p>}
@@ -134,7 +134,7 @@ export function MayorDashboardPage() {
         })}
       </ul>
       {more > 0 && (
-        <button type="button" className="btn btn--ghost md-more-btn" disabled={loading} onClick={() => setPage((n) => n + 1)}>
+        <button type="button" className="btn btn-default md-more-btn" disabled={loading} onClick={() => setPage((n) => n + 1)}>
           {loading ? 'Loading...' : `Show more (${more.toLocaleString()} left)`}
         </button>
       )}
@@ -165,7 +165,7 @@ function ResidentDialog({ resident, onClose }: { resident: FlaggedResident; onCl
   return (
     <Modal title={resident.name} eyebrow={[resident.barangay, resident.age != null ? `${resident.age} years old` : null].filter(Boolean).join(' · ')} onClose={onClose} wide>
       {error != null && <LoadError what="this resident" error={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {!p && error == null && <span className="spinner" />}
+      {!p && error == null && <span className="spinner-border text-primary" />}
       {p && (
         <div className="md-profile">
           <section className="md-why">
@@ -181,7 +181,7 @@ function ResidentDialog({ resident, onClose }: { resident: FlaggedResident; onCl
               <div><dt>Street</dt><dd>{masked(p.has.street, details?.street)}</dd></div>
             </dl>
             {!details && (p.has.birthdate || p.has.street) && (
-              <button type="button" className="btn btn--ghost" onClick={show} disabled={showing}>{showing ? 'Opening...' : 'Show birthdate and street'}</button>
+              <button type="button" className="btn btn-default" onClick={show} disabled={showing}>{showing ? 'Opening...' : 'Show birthdate and street'}</button>
             )}
             {details && <p className="md-note">Shown to you; this look is recorded.</p>}
           </section>
