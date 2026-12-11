@@ -51,6 +51,18 @@ describe('/admin/citizens (search + 360 view)', () => {
     expect(res.body.items[0].personLname).toBe('Espiritu');
   });
 
+  it('finds a citizen by full name, in any order, with or without the middle name', async () => {
+    await prisma.citizen.create({ data: { personLname: 'FORONDA', personFname: 'ANTONIO', personMname: 'RABANG', personBdate: new Date('1935-06-12') } });
+    await prisma.citizen.create({ data: { personLname: 'FORONDA', personFname: 'MARIA', personBdate: new Date('1960-01-01') } });
+    const agent = await loginAgent(app, 'dpo.demo');
+    for (const q of ['Antonio Foronda', 'FORONDA, ANTONIO', 'antonio rabang foronda', 'Rabang', 'ant foro']) {
+      const res = await agent.get('/admin/citizens').query({ q });
+      expect(res.body.items.map((c: { personFname: string }) => c.personFname), q).toEqual(['ANTONIO']);
+    }
+    expect((await agent.get('/admin/citizens').query({ q: 'Foronda' })).body.total).toBe(2);
+    expect((await agent.get('/admin/citizens').query({ q: 'Antonio Reyes' })).body.total).toBe(0);
+  });
+
   it('360 view aggregates office records from every module for one person_key', async () => {
     const barangay = await prisma.barangay.upsert({
       where: { code: 'TEST-360' },
