@@ -25,6 +25,7 @@ import { adminUsersRouter } from './routes/adminUsers';
 import { createAuthRouter, type LoginRateLimitOptions } from './routes/auth';
 import { barangaysRouter } from './routes/barangays';
 import { mayorDashboardRouter } from './routes/mayorDashboard';
+import { barangayProfilesRouter } from './routes/barangayProfiles';
 import { adminNotificationsRouter } from './routes/adminNotifications';
 import { officeRouter } from './routes/office';
 import { officeDataSharesRouter } from './routes/officeDataShares';
@@ -111,6 +112,7 @@ export function createApp(options?: {
   app.use('/admin/data-shares', adminDataSharesRouter);
   app.use('/admin/heritage', adminHeritageRouter);
   app.use('/admin/mayor-dashboard', mayorDashboardRouter);
+  app.use('/admin/barangay-profiles', barangayProfilesRouter);
   app.use('/admin/notifications', adminNotificationsRouter);
   app.use('/admin', adminDashboardRouter);
 

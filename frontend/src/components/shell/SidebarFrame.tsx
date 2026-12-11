@@ -50,7 +50,7 @@ export function NavButton({ active, icon, label, count, badge, onClick }: {
         title={label}
         onClick={(e) => { e.preventDefault(); onClick(); }}
       >
-        <Icon name={icon} className="nav-icon" />
+        <span className="nav-icon nav-tile" aria-hidden="true" style={{ '--tile': tileColor(icon) } as React.CSSProperties}><Icon name={icon} size={17} /></span>
         <p>
           {label}
           {badge ? <span className="right badge badge-danger">{badge}</span>
@@ -59,6 +59,15 @@ export function NavButton({ active, icon, label, count, badge, onClick }: {
       </a>
     </li>
   );
+}
+
+// Each icon keeps its own colour (picked from its name, so it never changes
+// with the menu's order). None is green: green is the theme and the active item.
+const TILE_COLORS = ['#7dd3fc', '#c4b5fd', '#fcd34d', '#fda4af', '#fdba74', '#67e8f9', '#a5b4fc', '#f9a8d4'];
+function tileColor(icon: string): string {
+  let h = 0;
+  for (const c of icon) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return TILE_COLORS[h % TILE_COLORS.length]!;
 }
 
 // Sidebar filter, AdminLTE's sidebar search look.

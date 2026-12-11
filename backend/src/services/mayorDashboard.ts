@@ -268,3 +268,84 @@ export async function maskedDetails(client: PrismaClient, personKey: string): Pr
   const c = await client.citizen.findUnique({ where: { personKey }, select: { personBdate: true, personStreet: true } });
   return c ? { birthdate: c.personBdate?.toISOString().slice(0, 10) ?? null, street: c.personStreet } : null;
 }
+
+// Fair share, per household (owner, 2026-12-11): needy households that got
+// no help in the last 12 months, beside households helped HELPED_MANY or
+// more times in that time that the need points above do not flag. The
+// second is not proof of anything wrong (a need may simply not be on record
+// yet); it says where to look. A household is needy when anyone in it is
+// flagged (2 need points or more). Household = the head and members, as in
+// the rest of this file; someone in no household counts as their own.
+export const HELPED_MANY = 4;
+export const FAIRNESS_KINDS = ['needy_no_help', 'helped_not_needy'] as const;
+export type FairnessKind = (typeof FAIRNESS_KINDS)[number];
+
+export type FairnessRow = {
+  code: string | null;
+  name: string | null;
+  households: number;
+  needy: number;
+  needyNoHelp: number;
+  helpedMany: number;
+  helpedManyNotNeedy: number;
+};
+export type FairHousehold = {
+  headKey: string;
+  head: string;
+  barangay: string | null;
+  members: number;
+  releases12m: number;
+  lastAssisted: string | null;
+  needPoints: number;
+};
+
+function households(): Prisma.Sql {
+  return Prisma.sql`${scored()},
+    units AS (
+      SELECT s.hh, bool_or(s.need >= 2) AS needy, max(s.n12) AS n12, max(s.last_on) AS last_on, count(*)::int AS members, max(s.need) AS need
+      FROM scored s GROUP BY s.hh
+    ),
+    homes AS (
+      SELECT u.*, h.person_brgy_code AS code, b.name, h.person_fname, h.person_mname, h.person_lname
+      FROM units u JOIN "Citizen" h ON h.person_key = u.hh LEFT JOIN barangay b ON b.code = h.person_brgy_code
+    )`;
+}
+const fairWhere = (kind: FairnessKind) => (kind === 'needy_no_help' ? Prisma.sql`needy AND n12 = 0` : Prisma.sql`NOT needy AND n12 >= ${HELPED_MANY}`);
+
+export async function fairness(client: PrismaClient, barangayCode?: string): Promise<{ totals: FairnessRow; byBarangay: FairnessRow[] }> {
+  const rows = await client.$queryRaw<FairnessRow[]>(Prisma.sql`${households()}
+    SELECT code, name, count(*)::int AS households, count(*) FILTER (WHERE needy)::int AS needy,
+      count(*) FILTER (WHERE ${fairWhere('needy_no_help')})::int AS "needyNoHelp",
+      count(*) FILTER (WHERE n12 >= ${HELPED_MANY})::int AS "helpedMany",
+      count(*) FILTER (WHERE ${fairWhere('helped_not_needy')})::int AS "helpedManyNotNeedy"
+    FROM homes WHERE ${barangayCode ? Prisma.sql`code = ${barangayCode}` : Prisma.sql`TRUE`}
+    GROUP BY code, name ORDER BY name NULLS LAST`);
+  const sum = (k: keyof Omit<FairnessRow, 'code' | 'name'>) => rows.reduce((n, r) => n + r[k], 0);
+  return {
+    totals: { code: null, name: null, households: sum('households'), needy: sum('needy'), needyNoHelp: sum('needyNoHelp'), helpedMany: sum('helpedMany'), helpedManyNotNeedy: sum('helpedManyNotNeedy') },
+    byBarangay: rows,
+  };
+}
+
+export async function listFairness(client: PrismaClient, kind: FairnessKind, barangayCode: string | undefined, page: { limit: number; offset: number }): Promise<{ total: number; items: FairHousehold[] }> {
+  const where = Prisma.sql`${fairWhere(kind)}${barangayCode ? Prisma.sql` AND code = ${barangayCode}` : Prisma.empty}`;
+  const [count, rows] = await Promise.all([
+    client.$queryRaw<Array<{ n: number }>>(Prisma.sql`${households()} SELECT count(*)::int AS n FROM homes WHERE ${where}`),
+    client.$queryRaw<Array<{ hh: string; person_fname: string; person_mname: string | null; person_lname: string; name: string | null; members: number; n12: number; last_on: Date | null; need: number }>>(Prisma.sql`${households()}
+      SELECT hh, person_fname, person_mname, person_lname, name, members, n12, last_on, need FROM homes WHERE ${where}
+      ORDER BY ${kind === 'needy_no_help' ? Prisma.sql`need DESC, last_on ASC NULLS FIRST` : Prisma.sql`n12 DESC, need ASC`}, person_lname, person_fname
+      LIMIT ${page.limit} OFFSET ${page.offset}`),
+  ]);
+  return {
+    total: count[0]?.n ?? 0,
+    items: rows.map((r) => ({
+      headKey: r.hh,
+      head: [r.person_fname, r.person_mname, r.person_lname].filter(Boolean).join(' '),
+      barangay: r.name,
+      members: r.members,
+      releases12m: Number(r.n12),
+      lastAssisted: r.last_on ? r.last_on.toISOString().slice(0, 10) : null,
+      needPoints: Number(r.need),
+    })),
+  };
+}

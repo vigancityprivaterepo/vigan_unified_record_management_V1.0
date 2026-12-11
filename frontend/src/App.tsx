@@ -37,6 +37,7 @@ import { ChangePasswordPage, LoginPage } from '@/pages/LoginPage';
 import { OfficeHomePage } from '@/pages/OfficeHomePage';
 import { OfficeWorkspacesPage } from '@/pages/OfficeWorkspacesPage';
 import { StaffAccountsPage } from '@/pages/StaffAccountsPage';
+import { BarangaysPage } from '@/pages/BarangaysPage';
 
 type Tab = AdminTab | OfficeTab;
 
@@ -53,6 +54,7 @@ const PAGE_BY_ADMIN_TAB: Partial<Record<AdminTab, (props: AdminPageProps) => JSX
   'visualizations:list': AllVisualizationsPage,
   citizens: CitizensPage,
   households: HouseholdsPage,
+  barangays: BarangaysPage,
   gaps: () => <ProgramGapsPage />,
   assistance: AssistancePage,
   mayor: MayorDashboardPage,
@@ -79,12 +81,12 @@ const CONSOLE_NAME: Record<StaffRole, string> = {
 // The pages each admin-console account may open (owner decision 2026-10-20,
 // RA 10173). The backend enforces the same split (middleware/auth.ts).
 const ALL_TABS: AdminTab[] = [
-  'mayor', 'dashboard', 'visualizations:list', 'visualizations:create', 'reports', 'insights', 'citizens', 'households', 'gaps', 'assistance',
+  'mayor', 'dashboard', 'visualizations:list', 'visualizations:create', 'reports', 'insights', 'citizens', 'households', 'barangays', 'gaps', 'assistance',
   'disaster', 'renewals', 'heritage', 'queue', 'workspaces', 'privacy', 'sharing', 'offices:list', 'offices:create', 'settings:staff',
   'settings:duplicate-matching',
 ];
 // Viewer (councilors): counts and charts, no lists of people.
-const VIEWER_TABS: AdminTab[] = ['dashboard', 'visualizations:list', 'reports', 'insights', 'gaps', 'assistance'];
+const VIEWER_TABS: AdminTab[] = ['dashboard', 'visualizations:list', 'reports', 'insights', 'barangays', 'gaps', 'assistance'];
 // Administrator: the system, without personal information.
 const ADMIN_TABS = ALL_TABS.filter((t) => !['mayor', 'citizens', 'households', 'privacy', 'sharing'].includes(t));
 // DPO and mayor: everything people-related, none of the system setup.

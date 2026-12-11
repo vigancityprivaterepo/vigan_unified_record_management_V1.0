@@ -27,6 +27,7 @@ const VIEWER_CAN_READ: RegExp[] = [
   new RegExp(`^/admin/offices/${ID}/modules$`),
   /^\/admin\/program-gaps$/,
   /^\/admin\/assistance$/,
+  /^\/admin\/barangay-profiles(\/[^/]+)?$/,
 ];
 
 export function viewerMayRead(method: string, url: string): boolean {
