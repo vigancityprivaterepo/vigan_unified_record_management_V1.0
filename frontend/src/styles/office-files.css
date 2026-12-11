@@ -19,6 +19,27 @@
 
 .of-folder svg { flex: none; }
 
+/* A folder row: the folder, plus an arrow that opens Rename / Delete under it. */
+.of-folder-row { display: flex; flex-direction: column; border-radius: 8px; }
+.of-folder-row.is-open { background: var(--bg-hover); }
+.of-folder-line { display: flex; align-items: center; gap: 2px; }
+.of-folder-line .of-folder { flex: 1; min-width: 0; }
+.of-folder-more {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border: 0; border-radius: 6px; background: none; color: var(--t-muted); cursor: pointer; opacity: .55;
+}
+.of-folder-row:hover .of-folder-more, .of-folder-more:focus-visible, .of-folder-row.is-open .of-folder-more { opacity: 1; }
+.of-folder-more:hover { background: var(--bg-card); color: var(--t-base); }
+.of-folder-more svg { transition: transform .18s ease; }
+.of-folder-more[aria-expanded="true"] svg { transform: rotate(90deg); }
+.of-folder-panel { padding: 4px 8px 10px 36px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; animation: of-panel-in .18s ease; }
+.of-folder-panel p { margin: 0; color: var(--t-base); line-height: 1.4; }
+.of-folder-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.of-folder-actions .btn { display: inline-flex; align-items: center; gap: 5px; }
+.of-folder-rename { display: flex; flex-direction: column; gap: 6px; }
+@keyframes of-panel-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .of-folder-more svg { transition: none; } .of-folder-panel { animation: none; } }
+
 .of-body { transition: grid-template-columns .18s ease; }
 .of-body.is-collapsed { grid-template-columns: 54px minmax(0, 1fr); }
 .of-body.is-collapsed .of-folder { justify-content: center; padding: 0; }
@@ -89,6 +110,8 @@
   .of-folder { width: auto; flex: none; }
   .of-folder--new { margin: 0; border-top: 0; }
   .of-folder--toggle { display: none; }
+  .of-folder-row { flex: none; }
+  .of-folder-row.is-open { flex-basis: 100%; }
   .of-body.is-collapsed { grid-template-columns: minmax(0, 1fr); }
   .of-body.is-collapsed .of-folder { padding: 0 10px; }
   .of-body.is-collapsed .of-folder-name,

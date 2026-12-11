@@ -8,29 +8,29 @@
 /* Public Sans is declared in workspace.css (the sidebar uses it too). */
 
 :root[data-theme="light"] .ov {
-  --ov-data: #007bff;        /* AdminLTE primary */
+  --ov-data: #047857;        /* AdminLTE primary */
   --ov-data-2: #adb5bd;      /* second series: AdminLTE gray */
-  --ov-area: rgba(0, 123, 255, 0.10);
+  --ov-area: rgba(4, 120, 87, 0.10);
   --ov-data-soft: #e7f1ff;
   --ov-act: #dc3545;         /* AdminLTE danger: "needs action" */
   --ov-act-soft: #fbe9eb;
   --ov-tile: #f4f6f9;
-  --ov-f1: #007bff; --ov-f2: #4da3ff; --ov-f3: #99c9ff;
+  --ov-f1: #047857; --ov-f2: #10b981; --ov-f3: #6ee7b7;
   --ov-f-ink: #FFFFFF; --ov-f3-ink: #1B2230;
-  --ov-cell-1: #eef5ff; --ov-cell-2: #cce5ff; --ov-cell-3: #99c9ff; --ov-cell-4: #4da3ff; --ov-cell-5: #007bff;
+  --ov-cell-1: #ecfdf5; --ov-cell-2: #d1fae5; --ov-cell-3: #6ee7b7; --ov-cell-4: #10b981; --ov-cell-5: #047857;
   --ov-cell-ink-dark: #1B2230; --ov-cell-ink-light: #FFFFFF;
 }
 :root[data-theme="dark"] .ov {
-  --ov-data: #3f8ef7;
+  --ov-data: #10b981;
   --ov-data-2: #6c757d;
   --ov-area: rgba(63, 142, 247, 0.14);
   --ov-data-soft: #2f3f50;
   --ov-act: #e74c3c;
   --ov-act-soft: #4d2a27;
   --ov-tile: rgba(255, 255, 255, 0.06);
-  --ov-f1: #66b0ff; --ov-f2: #3f8ef7; --ov-f3: #2e4c6b;
+  --ov-f1: #34d399; --ov-f2: #10b981; --ov-f3: #065f46;
   --ov-f-ink: #0F1A1F; --ov-f3-ink: #E6EAF0;
-  --ov-cell-1: #2f3a45; --ov-cell-2: #2e4c6b; --ov-cell-3: #3a5f86; --ov-cell-4: #3f8ef7; --ov-cell-5: #66b0ff;
+  --ov-cell-1: #2f3a45; --ov-cell-2: #065f46; --ov-cell-3: #056c4e; --ov-cell-4: #10b981; --ov-cell-5: #34d399;
   /* dark shades carry light text, light shades dark text */
   --ov-cell-ink-dark: #E6EAF0; --ov-cell-ink-light: #0F1A1F;
 }

@@ -97,6 +97,19 @@ describe('office files', () => {
     expect(await prisma.officeFile.findUniqueOrThrow({ where: { id } })).toMatchObject({ isArchived: true });
   });
 
+  it('deletes a folder with files when asked to move them out first', async () => {
+    const staff = await loginAgent(app, 'cswd.demo');
+    const folder = (await staff.post(`/offices/${cswdId}/folders`).send({ name: 'Old memos' })).body;
+    const up = await staff.post(`/offices/${cswdId}/files`).field('docType', 'Contract').field('folderId', folder.id).attach('files', PNG, 'memo.png');
+    const id = up.body.created[0].id;
+
+    expect((await staff.delete(`/offices/${cswdId}/folders/${folder.id}?moveFiles=true`)).status).toBe(204);
+    expect(await prisma.officeFolder.findUniqueOrThrow({ where: { id: folder.id } })).toMatchObject({ isArchived: true });
+    expect(await prisma.officeFile.findUniqueOrThrow({ where: { id } })).toMatchObject({ folderId: null, isArchived: false });
+    // The name is free again for a new folder.
+    expect((await staff.post(`/offices/${cswdId}/folders`).send({ name: 'Old memos' })).status).toBe(201);
+  });
+
   it('keeps each office to its own files, the administrator out, and the DPO and mayor reading only', async () => {
     const cswd = await loginAgent(app, 'cswd.demo');
     const id = (await cswd.post(`/offices/${cswdId}/files`).field('docType', 'Letter').attach('files', PDF, 'letter.pdf')).body.created[0].id;

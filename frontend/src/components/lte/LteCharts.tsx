@@ -1,5 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ChartTooltip, LTE_GRAY, LTE_PRIMARY, axisProps, gridProps } from '@/lib/chartTheme';
+import { ChartTooltip, LTE_GRAY, axisProps, gridProps, ltePrimary } from '@/lib/chartTheme';
 import { ChartLegend, useCardMaximized } from './Card';
 
 // Dashboard v3's two charts: this period in AdminLTE blue against the earlier
@@ -7,7 +7,8 @@ import { ChartLegend, useCardMaximized } from './Card';
 // legend under the chart.
 export type LteSeries = { name: string; data: Array<number | null>; color?: string };
 
-const COLORS = [LTE_PRIMARY, LTE_GRAY];
+// Read at draw time, so a dark mode switch recolours on the next render.
+const defaultColor = (i: number) => (i % 2 === 0 ? ltePrimary() : LTE_GRAY);
 const fmt = (n: number) => new Intl.NumberFormat('en-PH', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
 function rows(labels: string[], series: LteSeries[]) {
@@ -16,7 +17,7 @@ function rows(labels: string[], series: LteSeries[]) {
 
 export function LteLineChart({ labels, series, height = 200, label }: { labels: string[]; series: LteSeries[]; height?: number; label: string }) {
   const max = useCardMaximized();
-  const color = (i: number) => series[i]!.color ?? COLORS[i % COLORS.length]!;
+  const color = (i: number) => series[i]!.color ?? defaultColor(i);
   return (
     <>
       <div className="position-relative mb-4" role="img" aria-label={label}>
@@ -40,7 +41,7 @@ export function LteLineChart({ labels, series, height = 200, label }: { labels: 
 
 export function LteBarChart({ labels, series, height = 200, label }: { labels: string[]; series: LteSeries[]; height?: number; label: string }) {
   const max = useCardMaximized();
-  const color = (i: number) => series[i]!.color ?? COLORS[i % COLORS.length]!;
+  const color = (i: number) => series[i]!.color ?? defaultColor(i);
   return (
     <>
       <div className="position-relative mb-4" role="img" aria-label={label}>

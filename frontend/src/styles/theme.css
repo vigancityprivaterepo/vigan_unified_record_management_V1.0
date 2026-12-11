@@ -29,7 +29,7 @@ body { font-family: var(--font-body); }
 .user-panel .image { display: flex; align-items: center; }
 .user-panel .avatar {
   display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
-  background: #007bff; color: #fff; font-size: 0.85rem; font-weight: 700;
+  background: #047857; color: #fff; font-size: 0.85rem; font-weight: 700;
 }
 .user-panel .info { min-width: 0; }
 .user-panel .info small { display: block; color: #c2c7d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -129,7 +129,7 @@ button.small-box-footer:hover { background: rgba(0, 0, 0, 0.15); color: #fff; }
 .main-footer { font-size: 0.875rem; }
 
 /* Navbar user menu */
-.nav-avatar { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #007bff; color: #fff; font-size: 0.7rem; font-weight: 700; }
+.nav-avatar { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #047857; color: #fff; font-size: 0.7rem; font-weight: 700; }
 .main-header .dropdown-menu .dropdown-item { display: flex; align-items: center; gap: 8px; }
 .main-header .dropdown-item-text { min-width: 220px; }
 
@@ -172,7 +172,7 @@ button.small-box-footer:hover { background: rgba(0, 0, 0, 0.15); color: #fff; }
 .lte-legend { font-size: .875rem; margin-top: .5rem; }
 .lte-square { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; }
 .lte-card-link { font-size: .875rem; margin-right: .5rem; }
-.lte-avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,123,255,.12); color: #007bff; margin-right: .4rem; }
+.lte-avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(4, 120, 87,.12); color: #047857; margin-right: .4rem; }
 .table-valign-middle td, .table-valign-middle th { vertical-align: middle; }
 .info-box .info-box-icon { color: #fff; }
 .info-box .bg-warning.info-box-icon { color: #1f2d3d; }
@@ -232,3 +232,48 @@ button.lte-overview-row:hover:not(:disabled) { background: rgba(0,0,0,.03); }
 .card.ov-kpi { display: grid; }
 /* Page filters: Bootstrap labels carry a bottom margin that pushes them out of line. */
 .ws-page-head label, .ws-section-head label { margin-bottom: 0; }
+
+/* ---------- City Hall photo backgrounds ---------- */
+/* Login: the photo itself, darkened slightly so the card and text stand out. */
+.login-page,
+.dark-mode .login-page {
+  background: linear-gradient(rgba(10, 20, 35, 0.45), rgba(10, 20, 35, 0.6)), url('/images/city-hall.jpg') center / cover no-repeat fixed;
+  background-color: #343a40;
+}
+.login-page > :not(.login-box),
+.login-page .login-box > :not(.card) { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.login-page .login-box > :not(.card) a { color: #fff; }
+.login-page .login-box > .text-muted { color: rgba(255, 255, 255, 0.9) !important; }
+.login-box .card { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+
+/* Admin and office pages: the photo behind a pale wash, so cards and
+   tables keep their contrast. */
+.content-wrapper {
+  background: linear-gradient(rgba(244, 246, 249, 0.9), rgba(244, 246, 249, 0.9)), url('/images/city-hall.jpg') center / cover no-repeat fixed;
+}
+.dark-mode .content-wrapper {
+  background: linear-gradient(rgba(69, 77, 85, 0.93), rgba(69, 77, 85, 0.93)), url('/images/city-hall.jpg') center / cover no-repeat fixed;
+}
+/* Phones scroll a fixed background badly: let it scroll with the page. */
+@media (max-width: 991.98px) {
+  .login-page, .content-wrapper, .dark-mode .content-wrapper { background-attachment: scroll; }
+}
+
+/* Emerald on dark mode: links, accents and small icons use the lighter
+   emerald, which keeps its contrast on the grey cards. */
+.dark-mode :is(.content-wrapper, .modal) a:not(.btn):not(.nav-link):not(.brand-link):not(.dropdown-item):not(.page-link):not(.small-box-footer),
+.dark-mode .text-primary { color: #34d399 !important; }
+.dark-mode :is(.content-wrapper, .modal) a:not(.btn):not(.nav-link):not(.brand-link):not(.dropdown-item):not(.page-link):not(.small-box-footer):hover { color: #6ee7b7 !important; }
+.dark-mode .lte-avatar { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+
+/* Toasts (components/Toast.tsx): top-right, under the navbar. */
+.lte-toasts { position: fixed; top: calc(3.5rem + 12px); right: 16px; z-index: 1060; width: 360px; max-width: calc(100vw - 32px); }
+.lte-toasts .toast { max-width: none; border: 0; border-radius: .35rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); overflow: hidden; animation: lte-toast-in .2s ease-out; }
+.lte-toasts .toast-body { padding: .75rem 1rem; font-size: .95rem; }
+.lte-toasts .toast .close { color: inherit; opacity: .8; text-shadow: none; }
+.lte-toasts .toast .close:hover { opacity: 1; }
+.lte-toast-timer { height: 3px; background: rgba(255, 255, 255, 0.55); transform-origin: left; animation: lte-toast-timer linear forwards; }
+.flex-none { flex: none; }
+@keyframes lte-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes lte-toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .lte-toasts .toast, .lte-toast-timer { animation: none; } }

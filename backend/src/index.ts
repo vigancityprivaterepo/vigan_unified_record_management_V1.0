@@ -1,3 +1,5 @@
+// Must be first: loads .env before env.ts reads process.env.
+import './loadEnv';
 import { createApp } from './app';
 import { env } from './env';
 import { getPrismaForRole } from './lib/prismaByRole';

@@ -7,11 +7,13 @@ const isDark = () => document.documentElement.getAttribute('data-theme') === 'da
 
 // AdminLTE / Bootstrap 4 colors: primary, success, warning, danger, info,
 // indigo; dark mode uses AdminLTE's dark-mode steps of the same hues.
-export const LTE_PRIMARY = '#007bff';
+export const LTE_PRIMARY = '#047857'; // emerald theme
+// The lighter emerald reads better on dark mode's grey cards.
+export const ltePrimary = () => (isDark() ? '#10b981' : LTE_PRIMARY);
 export const LTE_GRAY = '#ced4da';
 const CATEGORICAL = {
-  light: ['#007bff', '#28a745', '#ffc107', '#dc3545', '#17a2b8', '#6610f2'],
-  dark: ['#3f8ef7', '#00bc8c', '#f39c12', '#e74c3c', '#3498db', '#7f5af0'],
+  light: ['#047857', '#007bff', '#ffc107', '#dc3545', '#6610f2', '#17a2b8'],
+  dark: ['#10b981', '#3f8ef7', '#f39c12', '#e74c3c', '#7f5af0', '#3498db'],
 };
 const MUTED = { light: '#ced4da', dark: '#6c757d' };
 export const MAX_COLORED_SERIES = 4;
