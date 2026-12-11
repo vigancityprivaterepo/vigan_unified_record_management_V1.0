@@ -13,6 +13,7 @@ import { addHouseholdMember, designateHouseholdHead } from '../services/househol
 import { getHouseholdProfile, HOUSEHOLD_PROFILE_FIELDS, householdProfileSchema, saveHouseholdProfile } from '../services/householdProfile';
 import { categoriesForPersonKeys } from '../services/insights';
 import { ALIVE } from '../services/deathEffects';
+import { nameWhere } from '../lib/nameSearch';
 
 export const adminDashboardRouter = Router();
 adminDashboardRouter.use(requireRole('admin'));
@@ -59,14 +60,7 @@ adminDashboardRouter.get('/citizens', async (req, res) => {
   // their death record stays in Civil Registry's Death program.
   const where = {
     ...ALIVE,
-    ...(q
-      ? {
-          OR: [
-            { personLname: { contains: q, mode: 'insensitive' as const } },
-            { personFname: { contains: q, mode: 'insensitive' as const } },
-          ],
-        }
-      : {}),
+    ...(q ? nameWhere(q) : {}),
   };
 
   const [total, citizens] = await Promise.all([
@@ -346,17 +340,9 @@ adminDashboardRouter.get('/households', async (req, res) => {
   // the Citizens profile links to a household.
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const isKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);
-  // Every word typed must be in the last or first name, so "Reyes, Maria"
+  // Every word typed must be in a name (lib/nameSearch.ts), so "Reyes, Maria"
   // and "Maria Reyes" both find her.
-  const nameMatch = (term: string) => ({
-    AND: term.split(/[\s,]+/).filter(Boolean).map((word) => ({
-      OR: [
-        { personLname: { contains: word, mode: 'insensitive' as const } },
-        { personFname: { contains: word, mode: 'insensitive' as const } },
-      ],
-    })),
-  });
-  const memberMatch = isKey ? { personKey: q } : q ? nameMatch(q) : undefined;
+  const memberMatch = isKey ? { personKey: q } : q ? nameWhere(q) : undefined;
   const where = {
     personIsHead: true,
     isArchived: false,

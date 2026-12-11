@@ -18,6 +18,7 @@ import { applyDeath, DEATH_SLUG, undoDeath } from '../services/deathEffects';
 import { parseIntake, submitIntake } from '../services/intakeSubmission';
 import { recordDetails } from '../services/recordDetails';
 import { activeAccessShares } from '../services/dataShares';
+import { nameWhere } from '../lib/nameSearch';
 
 // The staff-facing side of every office -- CSWD/Agriculture/Civil Registry
 // included as of the offices-as-modules unification, not just
@@ -71,14 +72,7 @@ officeRouter.get('/:officeId/citizen-search', requireOfficeAccess, async (req, r
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const client = getPrismaForRole(req.session.role!);
   const citizens = await client.citizen.findMany({
-    where: q
-      ? {
-          OR: [
-            { personLname: { contains: q, mode: 'insensitive' as const } },
-            { personFname: { contains: q, mode: 'insensitive' as const } },
-          ],
-        }
-      : undefined,
+    where: q ? nameWhere(q) : undefined,
     select: CITIZEN_SEARCH_SELECT,
     orderBy: [{ personLname: 'asc' }, { personFname: 'asc' }],
     take: 20,
