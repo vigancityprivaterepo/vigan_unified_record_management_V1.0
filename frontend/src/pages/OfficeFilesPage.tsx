@@ -4,6 +4,7 @@ import { LoadError } from '@/components/LoadError';
 import { Modal } from '@/components/Modal';
 import { Pagination } from '@/components/Pagination';
 import { RowMenu } from '@/components/RowMenu';
+import { Toast } from '@/components/Toast';
 import {
   api,
   ApiError,
@@ -37,7 +38,9 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
   const [uploading, setUploading] = useState<File[] | null>(null);
   const [editing, setEditing] = useState<OfficeFileItem | null>(null);
   const [viewing, setViewing] = useState<OfficeFileItem | null>(null);
-  const [folderDialog, setFolderDialog] = useState<{ mode: 'new' } | { mode: 'rename'; folder: OfficeFolderItem } | null>(null);
+  const [folderDialog, setFolderDialog] = useState<{ mode: 'new' } | null>(null);
+  // The one folder whose Rename / Delete panel is open in the list.
+  const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'danger'; text: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
@@ -107,15 +110,20 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
     }
   }
 
-  async function archiveFolder(f: OfficeFolderItem) {
-    if (!window.confirm(`Remove the folder "${f.name}"?`)) return;
-    try {
-      await api.archiveOfficeFolder(officeId, f.id);
-      pickFolder('all');
-      reload();
-    } catch (err) {
-      setNotice({ kind: 'danger', text: err instanceof ApiError ? err.message : 'Could not remove the folder' });
-    }
+  function folderRenamed(name: string) {
+    setOpenFolder(null);
+    setNotice({ kind: 'success', text: `Folder renamed to "${name}".` });
+    reload();
+  }
+
+  function folderDeleted(f: OfficeFolderItem) {
+    setOpenFolder(null);
+    if (folder === f.id) pickFolder('all');
+    setNotice({
+      kind: 'success',
+      text: f.count ? `Folder "${f.name}" deleted. Its ${f.count.toLocaleString()} file${f.count === 1 ? ' is' : 's are'} now under Not in a folder.` : `Folder "${f.name}" deleted.`,
+    });
+    reload();
   }
 
   async function download(file: OfficeFileItem) {
@@ -148,14 +156,7 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
         )}
       </header>
 
-      {notice && (
-        <div className={`alert alert-${notice.kind}`} role={notice.kind === 'danger' ? 'alert' : 'status'}>
-          <div className="body">{notice.text}</div>
-          <button type="button" className="btn btn-default btn-sm" onClick={() => setNotice(null)} aria-label="Dismiss">
-            <Icon name="x" size={14} />
-          </button>
-        </div>
-      )}
+      {notice && <Toast kind={notice.kind} text={notice.text} onClose={() => setNotice(null)} />}
 
       <div className={`of-body${collapsed ? ' is-collapsed' : ''}`}>
         <nav className="of-folders" aria-label="Folders">
@@ -171,7 +172,18 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
           </button>
           <FolderButton label="All files" count={overview?.total} active={folder === 'all'} onClick={() => pickFolder('all')} icon="files" />
           {folders.map((f) => (
-            <FolderButton key={f.id} label={f.name} count={f.count} active={folder === f.id} onClick={() => pickFolder(f.id)} icon="folder" />
+            <FolderRow
+              key={f.id}
+              officeId={officeId}
+              folder={f}
+              active={folder === f.id}
+              open={openFolder === f.id}
+              editable={!readOnly && !collapsed}
+              onPick={() => pickFolder(f.id)}
+              onToggle={() => setOpenFolder((cur) => (cur === f.id ? null : f.id))}
+              onRenamed={folderRenamed}
+              onDeleted={() => folderDeleted(f)}
+            />
           ))}
           {!!overview?.unfiled && folders.length > 0 && (
             <FolderButton label="Not in a folder" count={overview.unfiled} active={folder === 'none'} onClick={() => pickFolder('none')} icon="files" />
@@ -197,15 +209,6 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
               <option value="">All years</option>
               {(overview?.years ?? []).map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
-            {activeFolder && !readOnly && (
-              <RowMenu
-                label={`Folder ${activeFolder.name}`}
-                items={[
-                  { label: 'Rename folder', onSelect: () => setFolderDialog({ mode: 'rename', folder: activeFolder }) },
-                  { label: 'Remove folder', danger: true, onSelect: () => void archiveFolder(activeFolder) },
-                ]}
-              />
-            )}
           </div>
 
           {loadError != null && <LoadError what="the files" error={loadError} onRetry={reload} />}
@@ -313,10 +316,10 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
         </Modal>
       )}
       {folderDialog && (
-        <Modal title={folderDialog.mode === 'new' ? 'New folder' : 'Rename folder'} eyebrow="Files" onClose={() => setFolderDialog(null)}>
+        <Modal title="New folder" eyebrow="Files" onClose={() => setFolderDialog(null)}>
           <FolderForm
             officeId={officeId}
-            folder={folderDialog.mode === 'rename' ? folderDialog.folder : null}
+            folder={null}
             onCancel={() => setFolderDialog(null)}
             onDone={(created) => { setFolderDialog(null); if (created) pickFolder(created); reload(); }}
           />
@@ -338,6 +341,118 @@ function FolderButton({ label, count, active, onClick, icon }: { label: string; 
       <span className="of-folder-name">{label}</span>
       {count != null && <span className="of-count">{count.toLocaleString()}</span>}
     </button>
+  );
+}
+
+// A folder in the list. Its arrow opens a panel under it with Rename (edited in
+// place) and Delete (confirmed in place; files inside move to "Not in a folder").
+function FolderRow({ officeId, folder, active, open, editable, onPick, onToggle, onRenamed, onDeleted }: {
+  officeId: string;
+  folder: OfficeFolderItem;
+  active: boolean;
+  open: boolean;
+  editable: boolean;
+  onPick: () => void;
+  onToggle: () => void;
+  onRenamed: (name: string) => void;
+  onDeleted: () => void;
+}) {
+  const [mode, setMode] = useState<'menu' | 'rename' | 'delete'>('menu');
+  const [name, setName] = useState(folder.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const panelId = `of-folder-panel-${folder.id}`;
+
+  // Each time the panel opens it starts at its two choices.
+  useEffect(() => {
+    if (open) { setMode('menu'); setName(folder.name); setError(null); setBusy(false); }
+  }, [open, folder.name]);
+
+  async function rename(e: React.FormEvent) {
+    e.preventDefault();
+    const next = name.trim();
+    if (!next || next === folder.name) { onToggle(); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.renameOfficeFolder(officeId, folder.id, next);
+      onRenamed(next);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not rename the folder');
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.archiveOfficeFolder(officeId, folder.id, true);
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete the folder');
+      setBusy(false);
+    }
+  }
+
+  const files = `${folder.count.toLocaleString()} file${folder.count === 1 ? '' : 's'}`;
+  return (
+    <div className={`of-folder-row${open ? ' is-open' : ''}`}>
+      <div className="of-folder-line">
+        <FolderButton label={folder.name} count={folder.count} active={active} onClick={onPick} icon="folder" />
+        {editable && (
+          <button type="button" className="of-folder-more" onClick={onToggle} aria-expanded={open} aria-controls={panelId} aria-label={`Folder options: ${folder.name}`} title={open ? 'Close' : 'Rename or delete'}>
+            <Icon name="chevR" size={12} />
+          </button>
+        )}
+      </div>
+      {editable && open && (
+        <div className="of-folder-panel" id={panelId}>
+          {mode === 'menu' && (
+            <div className="of-folder-actions">
+              <button type="button" className="btn btn-default btn-sm" onClick={() => setMode('rename')}>
+                <Icon name="pencil" size={13} /> Rename
+              </button>
+              <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setMode('delete')}>
+                <Icon name="trash" size={13} /> Delete
+              </button>
+            </div>
+          )}
+          {mode === 'rename' && (
+            <form onSubmit={rename} className="of-folder-rename">
+              <label className="sr-only" htmlFor={`${panelId}-name`}>New name for {folder.name}</label>
+              <input
+                id={`${panelId}-name`}
+                className="form-control form-control-sm"
+                value={name}
+                maxLength={80}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') onToggle(); }}
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <div className="of-folder-actions">
+                <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !name.trim()}>{busy ? 'Saving...' : 'Save'}</button>
+                <button type="button" className="btn btn-default btn-sm" onClick={onToggle}>Cancel</button>
+              </div>
+            </form>
+          )}
+          {mode === 'delete' && (
+            <div className="of-folder-confirm" role="alertdialog" aria-label={`Delete ${folder.name}`}>
+              <p>
+                Delete <b>{folder.name}</b>?{' '}
+                {folder.count > 0 ? <>Its {files} {folder.count === 1 ? 'stays' : 'stay'}, under <i>Not in a folder</i>.</> : 'It is empty.'}
+              </p>
+              <div className="of-folder-actions">
+                <button type="button" className="btn btn-danger btn-sm" onClick={() => void remove()} disabled={busy} autoFocus>{busy ? 'Deleting...' : 'Delete folder'}</button>
+                <button type="button" className="btn btn-default btn-sm" onClick={onToggle}>Cancel</button>
+              </div>
+            </div>
+          )}
+          {error && <div className="invalid-feedback d-block">{error}</div>}
+        </div>
+      )}
+    </div>
   );
 }
 

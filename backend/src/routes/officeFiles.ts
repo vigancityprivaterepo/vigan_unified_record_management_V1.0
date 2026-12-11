@@ -217,8 +217,9 @@ officeFilesRouter.patch(
   }),
 );
 
-// Archives an empty folder. One with files in it is refused: move or
-// archive its files first, so nothing disappears by accident.
+// Archives a folder. One with files in it is refused unless ?moveFiles=true:
+// then its files move out to "Not in a folder" first, so no file disappears
+// with the folder.
 officeFilesRouter.delete(
   '/:officeId/folders/:folderId',
   requireOfficeAccess,
@@ -229,16 +230,21 @@ officeFilesRouter.delete(
       sendError(res, 404, 'NOT_FOUND', 'No such folder');
       return;
     }
+    const moveFiles = req.query.moveFiles === 'true';
     const inside = await client.officeFile.count({ where: { folderId: folder.id, isArchived: false } });
-    if (inside > 0) {
+    if (inside > 0 && !moveFiles) {
       sendError(res, 409, 'FOLDER_NOT_EMPTY', `"${folder.name}" still has ${inside} file${inside === 1 ? '' : 's'}. Move or archive them first.`);
       return;
     }
-    await client.officeFolder.update({ where: { id: folder.id }, data: { isArchived: true } });
+    // Archived files keep their folder too, so the whole folder empties.
+    const [moved] = await client.$transaction([
+      client.officeFile.updateMany({ where: { folderId: folder.id }, data: { folderId: null, updatedBy: req.session.userId } }),
+      client.officeFolder.update({ where: { id: folder.id }, data: { isArchived: true } }),
+    ]);
     await insertAuditLog(client, {
       tableName: 'office_folder', recordId: folder.id, action: 'update',
       actorUserId: req.session.userId, actorRole: req.session.role,
-      changedFields: { isArchived: { from: false, to: true } },
+      changedFields: { isArchived: { from: false, to: true }, ...(moved.count ? { filesMovedOut: moved.count } : {}) },
     });
     res.status(204).end();
   }),

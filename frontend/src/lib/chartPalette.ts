@@ -36,8 +36,8 @@ export type Theme = 'light' | 'dark';
 // Same AdminLTE set as lib/chartTheme, so Insights and Visualizations read
 // as one system. Six hues; a
 // 7th+ module folds to the neutral "Other" gray.
-const CATEGORICAL_LIGHT = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#17a2b8', '#6610f2'];
-const CATEGORICAL_DARK = ['#3f8ef7', '#00bc8c', '#f39c12', '#e74c3c', '#3498db', '#7f5af0'];
+const CATEGORICAL_LIGHT = ['#047857', '#007bff', '#ffc107', '#dc3545', '#6610f2', '#17a2b8'];
+const CATEGORICAL_DARK = ['#10b981', '#3f8ef7', '#f39c12', '#e74c3c', '#7f5af0', '#3498db'];
 
 // Reuses the app's existing muted-text tokens rather than inventing a new
 // gray -- see adminator.css's --t-muted.

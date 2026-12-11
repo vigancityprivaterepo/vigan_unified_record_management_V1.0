@@ -968,7 +968,8 @@ export const api = {
     request<OfficeFolderItem>(`/offices/${officeId}/folders`, { method: 'POST', body: JSON.stringify({ name }) }),
   renameOfficeFolder: (officeId: string, folderId: string, name: string) =>
     request<{ id: string; name: string }>(`/offices/${officeId}/folders/${folderId}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
-  archiveOfficeFolder: (officeId: string, folderId: string) => request<void>(`/offices/${officeId}/folders/${folderId}`, { method: 'DELETE' }),
+  archiveOfficeFolder: (officeId: string, folderId: string, moveFiles = false) =>
+    request<void>(`/offices/${officeId}/folders/${folderId}${moveFiles ? '?moveFiles=true' : ''}`, { method: 'DELETE' }),
   uploadOfficeFiles: (officeId: string, files: File[], titles: string[], details: Omit<OfficeFileDetails, 'title'>) => {
     const fd = new FormData();
     for (const file of files) fd.append('files', file);
