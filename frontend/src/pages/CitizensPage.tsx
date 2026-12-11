@@ -187,7 +187,7 @@ function CitizenProfile({ data, onOpen, onOpenHousehold, onUpdated }: {
   ].filter((f): f is string => !!f);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, paddingTop: 12 }}>
       <div className="card card-body" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
         <span className="ws-avatar ws-avatar--dark" style={{ width: 64, height: 64, fontSize: 22 }}>{initials(fullName(citizen))}</span>
         <div style={{ flex: 1, minWidth: 220 }}>

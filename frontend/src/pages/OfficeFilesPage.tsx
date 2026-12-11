@@ -43,10 +43,10 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'danger'; text: string } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return localStorage.getItem('of-folders-collapsed') === '1'; } catch { return false; }
-  });
+  const [foldersOpen, setFoldersOpen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const folderMenu = useRef<HTMLDivElement>(null);
+  const folderToggle = useRef<HTMLButtonElement>(null);
 
   const reload = () => setAttempt((n) => n + 1);
 
@@ -71,16 +71,29 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
   const activeFolder = folders.find((f) => f.id === folder) ?? null;
   const filtered = !!(query || type || year);
 
-  function toggleFolders() {
-    setCollapsed((c) => {
-      try { localStorage.setItem('of-folders-collapsed', c ? '0' : '1'); } catch { /* storage disabled */ }
-      return !c;
-    });
+  const folderLabel = activeFolder?.name ?? (folder === 'none' ? 'Not in a folder' : 'All files');
+
+  // The Folders list closes on a click outside it.
+  useEffect(() => {
+    if (!foldersOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!folderMenu.current?.contains(e.target as Node)) { setFoldersOpen(false); setOpenFolder(null); }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [foldersOpen]);
+
+  function closeFolders() {
+    setFoldersOpen(false);
+    setOpenFolder(null);
+    folderToggle.current?.focus();
   }
 
   function pickFolder(next: FolderPick) {
     setFolder(next);
     setPage(1);
+    setFoldersOpen(false);
+    setOpenFolder(null);
   }
 
   function startUpload(list: FileList | File[] | null) {
@@ -146,147 +159,151 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
     <div className={`of${dragging ? ' is-dragging' : ''}`} {...dropProps}>
       <header className="of-head">
         <h1>Files</h1>
-        {!readOnly && (
-          <>
-            <button type="button" className="btn btn-primary" onClick={() => picker.current?.click()}>
-              <Icon name="upload" size={16} /> Upload files
+        <div className="of-head-actions">
+          <div className="of-folder-menu" ref={folderMenu} onKeyDown={(e) => { if (e.key === 'Escape' && foldersOpen) { e.stopPropagation(); closeFolders(); } }}>
+            <button
+              ref={folderToggle}
+              type="button"
+              className={`btn btn-default of-folder-toggle${folder !== 'all' ? ' is-filtered' : ''}`}
+              aria-expanded={foldersOpen}
+              aria-controls="of-folder-list"
+              onClick={() => (foldersOpen ? closeFolders() : setFoldersOpen(true))}
+            >
+              <Icon name="folder" size={16} />
+              <span className="of-folder-toggle-label">{folder === 'all' ? 'Folders' : folderLabel}</span>
+              <Icon name="chevR" size={12} />
             </button>
-            <input ref={picker} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { startUpload(e.target.files); e.target.value = ''; }} />
-          </>
-        )}
+            {foldersOpen && (
+              <div className="of-folders" id="of-folder-list" role="group" aria-label="Folders">
+                <FolderButton label="All files" count={overview?.total} active={folder === 'all'} onClick={() => pickFolder('all')} icon="files" />
+                {folders.map((f) => (
+                  <FolderRow
+                    key={f.id}
+                    officeId={officeId}
+                    folder={f}
+                    active={folder === f.id}
+                    open={openFolder === f.id}
+                    editable={!readOnly}
+                    onPick={() => pickFolder(f.id)}
+                    onToggle={() => setOpenFolder((cur) => (cur === f.id ? null : f.id))}
+                    onRenamed={folderRenamed}
+                    onDeleted={() => folderDeleted(f)}
+                  />
+                ))}
+                {!!overview?.unfiled && folders.length > 0 && (
+                  <FolderButton label="Not in a folder" count={overview.unfiled} active={folder === 'none'} onClick={() => pickFolder('none')} icon="files" />
+                )}
+                {folders.length === 0 && <p className="of-folders-empty">No folders yet.</p>}
+              </div>
+            )}
+          </div>
+          {!readOnly && (
+            <>
+              <button type="button" className="btn btn-default" onClick={() => { setFoldersOpen(false); setFolderDialog({ mode: 'new' }); }}>
+                <Icon name="plus" size={16} /> New folder
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => picker.current?.click()}>
+                <Icon name="upload" size={16} /> Upload files
+              </button>
+              <input ref={picker} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { startUpload(e.target.files); e.target.value = ''; }} />
+            </>
+          )}
+        </div>
       </header>
 
       {notice && <Toast kind={notice.kind} text={notice.text} onClose={() => setNotice(null)} />}
 
-      <div className={`of-body${collapsed ? ' is-collapsed' : ''}`}>
-        <nav className="of-folders" aria-label="Folders">
-          <button
-            type="button"
-            className="of-folder of-folder--toggle"
-            onClick={toggleFolders}
-            aria-expanded={!collapsed}
-            title={collapsed ? 'Show folders' : 'Hide folders'}
-          >
-            <Icon name="panel" size={16} />
-            <span className="of-folder-name">Folders</span>
-          </button>
-          <FolderButton label="All files" count={overview?.total} active={folder === 'all'} onClick={() => pickFolder('all')} icon="files" />
-          {folders.map((f) => (
-            <FolderRow
-              key={f.id}
-              officeId={officeId}
-              folder={f}
-              active={folder === f.id}
-              open={openFolder === f.id}
-              editable={!readOnly && !collapsed}
-              onPick={() => pickFolder(f.id)}
-              onToggle={() => setOpenFolder((cur) => (cur === f.id ? null : f.id))}
-              onRenamed={folderRenamed}
-              onDeleted={() => folderDeleted(f)}
-            />
-          ))}
-          {!!overview?.unfiled && folders.length > 0 && (
-            <FolderButton label="Not in a folder" count={overview.unfiled} active={folder === 'none'} onClick={() => pickFolder('none')} icon="files" />
-          )}
-          {!readOnly && (
-            <button type="button" className="of-folder of-folder--new" onClick={() => setFolderDialog({ mode: 'new' })} title="New folder">
-              <Icon name="plus" size={16} /><span className="of-folder-name">New folder</span>
-            </button>
-          )}
-        </nav>
+      <section className="of-main">
+        <div className="of-tools">
+          <label className="of-search">
+            <Icon name="search" size={16} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, file name, reference no. or tag" aria-label="Search files" />
+          </label>
+          <select className="form-control" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type">
+            <option value="">All types</option>
+            {(overview?.docTypes ?? []).map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <select className="form-control" value={year} onChange={(e) => { setYear(e.target.value); setPage(1); }} aria-label="Year">
+            <option value="">All years</option>
+            {(overview?.years ?? []).map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
 
-        <section className="of-main">
-          <div className="of-tools">
-            <label className="of-search">
-              <Icon name="search" size={16} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, file name, reference no. or tag" aria-label="Search files" />
-            </label>
-            <select className="form-control" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type">
-              <option value="">All types</option>
-              {(overview?.docTypes ?? []).map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <select className="form-control" value={year} onChange={(e) => { setYear(e.target.value); setPage(1); }} aria-label="Year">
-              <option value="">All years</option>
-              {(overview?.years ?? []).map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
+        {loadError != null && <LoadError what="the files" error={loadError} onRetry={reload} />}
+        {loadError == null && !result && <span className="spinner-border text-primary" />}
+        {result && result.items.length === 0 && (
+          <div className="of-empty">
+            {filtered ? (
+              <p>No files match.</p>
+            ) : readOnly ? (
+              <p>No files here yet.</p>
+            ) : (
+              <>
+                <Icon name="upload" size={28} />
+                <p>Drop files here or use Upload files.</p>
+                <p className="text-muted">PDF, JPG, PNG, Word and Excel, up to 25 MB each.</p>
+              </>
+            )}
           </div>
+        )}
 
-          {loadError != null && <LoadError what="the files" error={loadError} onRetry={reload} />}
-          {loadError == null && !result && <span className="spinner-border text-primary" />}
-          {result && result.items.length === 0 && (
-            <div className="of-empty">
-              {filtered ? (
-                <p>No files match.</p>
-              ) : readOnly ? (
-                <p>No files here yet.</p>
-              ) : (
-                <>
-                  <Icon name="upload" size={28} />
-                  <p>Drop files here or use Upload files.</p>
-                  <p className="text-muted">PDF, JPG, PNG, Word and Excel, up to 25 MB each.</p>
-                </>
-              )}
-            </div>
-          )}
-
-          {result && result.items.length > 0 && (
-            <>
-              <div className="table-responsive">
-                <table className="table table-hover of-table">
-                  <thead>
-                    <tr>
-                      <th>Title</th>
-                      <th>Type</th>
-                      <th>Date</th>
-                      {folder === 'all' && <th>Folder</th>}
-                      <th>Size</th>
-                      <th aria-label="Actions" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.items.map((f) => (
-                      <tr key={f.id}>
-                        <td>
-                          <button type="button" className="of-title" onClick={() => (f.opensInBrowser ? setViewing(f) : canDownload ? void download(f) : setViewing(f))}>
-                            <span className={`of-ext of-ext--${extOf(f.originalName)}`}>{extOf(f.originalName)}</span>
-                            <span>
-                              <span className="cell-name">{f.title}</span>
-                              <span className="of-sub">
-                                {f.referenceNo && <>{f.referenceNo} · </>}
-                                {f.originalName}
-                              </span>
-                              {f.tags.length > 0 && (
-                                <span className="of-tags">{f.tags.map((t) => <span key={t} className="of-tag">{t}</span>)}</span>
-                              )}
+        {result && result.items.length > 0 && (
+          <>
+            <div className="table-responsive">
+              <table className="table table-hover of-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Date</th>
+                    {folder === 'all' && <th>Folder</th>}
+                    <th>Size</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.items.map((f) => (
+                    <tr key={f.id}>
+                      <td>
+                        <button type="button" className="of-title" onClick={() => (f.opensInBrowser ? setViewing(f) : canDownload ? void download(f) : setViewing(f))}>
+                          <span className={`of-ext of-ext--${extOf(f.originalName)}`}>{extOf(f.originalName)}</span>
+                          <span>
+                            <span className="cell-name">{f.title}</span>
+                            <span className="of-sub">
+                              {f.referenceNo && <>{f.referenceNo} · </>}
+                              {f.originalName}
                             </span>
-                          </button>
-                        </td>
-                        <td>{f.docType}</td>
-                        <td className="cell-date">{f.docDate ? longDate(f.docDate) : longDate(f.createdAt.slice(0, 10))}</td>
-                        {folder === 'all' && <td className="text-muted">{f.folderName ?? '-'}</td>}
-                        <td className="cell-date">{size(f.sizeBytes)}</td>
-                        <td className="of-actions">
-                          {f.opensInBrowser && <button type="button" className="btn btn-default btn-sm" onClick={() => setViewing(f)}>View</button>}
-                          {canDownload && <button type="button" className="btn btn-default btn-sm" onClick={() => void download(f)} aria-label={`Download ${f.title}`}><Icon name="download" size={15} /></button>}
-                          {!readOnly && (
-                            <RowMenu
-                              items={[
-                                { label: 'Edit details', onSelect: () => setEditing(f) },
-                                { label: 'Archive', danger: true, onSelect: () => void archiveFile(f) },
-                              ]}
-                            />
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pagination page={result.page} pageSize={result.pageSize} total={result.total} onPageChange={setPage} />
-            </>
-          )}
-        </section>
-      </div>
+                            {f.tags.length > 0 && (
+                              <span className="of-tags">{f.tags.map((t) => <span key={t} className="of-tag">{t}</span>)}</span>
+                            )}
+                          </span>
+                        </button>
+                      </td>
+                      <td>{f.docType}</td>
+                      <td className="cell-date">{f.docDate ? longDate(f.docDate) : longDate(f.createdAt.slice(0, 10))}</td>
+                      {folder === 'all' && <td className="text-muted">{f.folderName ?? '-'}</td>}
+                      <td className="cell-date">{size(f.sizeBytes)}</td>
+                      <td className="of-actions">
+                        {f.opensInBrowser && <button type="button" className="btn btn-default btn-sm" onClick={() => setViewing(f)}>View</button>}
+                        {canDownload && <button type="button" className="btn btn-default btn-sm" onClick={() => void download(f)} aria-label={`Download ${f.title}`}><Icon name="download" size={15} /></button>}
+                        {!readOnly && (
+                          <RowMenu
+                            items={[
+                              { label: 'Edit details', onSelect: () => setEditing(f) },
+                              { label: 'Archive', danger: true, onSelect: () => void archiveFile(f) },
+                            ]}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={result.page} pageSize={result.pageSize} total={result.total} onPageChange={setPage} />
+          </>
+        )}
+      </section>
 
       {dragging && <div className="of-drop" aria-hidden="true"><Icon name="upload" size={32} />Drop to upload</div>}
 
@@ -427,7 +444,7 @@ function FolderRow({ officeId, folder, active, open, editable, onPick, onToggle,
                 value={name}
                 maxLength={80}
                 onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Escape') onToggle(); }}
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onToggle(); } }}
                 autoFocus
                 onFocus={(e) => e.currentTarget.select()}
               />

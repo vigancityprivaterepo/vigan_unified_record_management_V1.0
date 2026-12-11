@@ -2,13 +2,13 @@ import logoUrl from '@/logo.png';
 import { Icon } from '@/components/Icon';
 import { sidebarClasses, useLayout } from '@/components/shell/ControlSidebar';
 
-// AdminLTE 3 main sidebar: brand link, user panel, then the menu
+// AdminLTE 3 main sidebar: brand link, then the menu. The signed-in user
+// shows only in the top bar, not here as well.
 // (nav nav-pills nav-sidebar). Its open and collapsed states are body
 // classes that App.tsx sets; no AdminLTE JavaScript is used.
-export function SidebarFrame({ brand, brandSub, user, children }: {
+export function SidebarFrame({ brand, brandSub, children }: {
   brand: string;
   brandSub?: string;
-  user: { name: string; detail: string; initials: string };
   children: React.ReactNode;
 }) {
   const cls = sidebarClasses(useLayout());
@@ -23,15 +23,7 @@ export function SidebarFrame({ brand, brandSub, user, children }: {
       </a>
 
       <div className="sidebar">
-        <div className="user-panel mt-3 pb-3 mb-3 d-flex">
-          <div className="image"><span className="avatar elevation-2" aria-hidden="true">{user.initials}</span></div>
-          <div className="info">
-            <a href="#" className="d-block" onClick={(e) => e.preventDefault()}>{user.name}</a>
-            <small>{user.detail}</small>
-          </div>
-        </div>
-
-        <nav className="mt-2" aria-label="Main">
+        <nav className="mt-3 pt-1" aria-label="Main">
           <ul className={cls.nav} role="menu">
             {children}
           </ul>

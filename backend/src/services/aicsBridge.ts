@@ -27,6 +27,13 @@ import { resolvePerson } from './resolvePerson';
 // A release AICS later archived or cancelled is archived here too, and one
 // AICS corrected (amount, type, date) is corrected here.
 //
+// A release for a family member (the patient, not the client) is filed under
+// that member once they are in the client's household here, so each person's
+// profile shows the help they received. The record keeps the client who asked
+// for it (_aics_client_key). A patient who is not in the household, or whose
+// name fits more than one member, stays under the client. Burial releases stay
+// under the client: the deceased is recorded by Civil Registry instead.
+//
 // The client's family composition in AICS becomes their household here: the
 // client heads it and each family member is matched or added the same way
 // and linked as a member. One with no date of birth in AICS, or whose name is
@@ -97,6 +104,8 @@ export type BridgeResult = {
   deathsRecorded: number;
   // Citizens put on a CSWD program list (senior citizen, PWD, solo parent, 4Ps) from their AICS marks.
   programRecordsAdded: number;
+  // Releases moved from the client to the family member they were for.
+  filedUnderBeneficiary: number;
 };
 export type BridgeState = { since: string | null; clientsSince: string | null; lastRunAt: string | null; lastError: string | null; lastResult: BridgeResult | null };
 export type BridgeStatus = BridgeState & { configured: boolean; running: boolean };
@@ -244,6 +253,48 @@ const PROGRAM_OF = { senior_citizen: 'isSenior', pwd: 'isPwd', solo_parent: 'isS
 const SENIOR_AGE = 60;
 const ageOn = (born: string, day: Date) => day.getFullYear() - Number(born.slice(0, 4)) - (day.toISOString().slice(5, 10) < born.slice(5, 10) ? 1 : 0);
 
+// Does a typed patient name name this citizen? Every word of the given and
+// family name must be in it, and it may add only the middle name. Initials and
+// punctuation are ignored, so "Cecilia F. Pagaoa" and "PAGAOA, CECILIA" match.
+const nameWords = (text: string | null | undefined) => (text ?? '').toUpperCase().replace(/[^A-Z\u00D1\s]/g, ' ').split(/\s+/).filter((word) => word.length > 1);
+export function namesCitizen(typed: string, person: { personFname: string; personMname: string | null; personLname: string }): boolean {
+  const said = new Set(nameWords(typed));
+  const needed = [...nameWords(person.personFname), ...nameWords(person.personLname)];
+  const allowed = new Set([...needed, ...nameWords(person.personMname)]);
+  return needed.length > 0 && needed.every((word) => said.has(word)) && [...said].every((word) => allowed.has(word));
+}
+
+// Files each release for a family member under that member (see the top of
+// this file). Runs over every AICS record not moved yet, so releases pulled
+// before this existed are filed too.
+async function fileUnderBeneficiaries(client: PrismaClient, moduleId: string): Promise<number> {
+  const rows = await client.$queryRaw<Array<{ record_key: string; person_key: string; patient: string }>>(Prisma.sql`
+    SELECT record_key::text, person_key::text, data->>'patient_deceased_name' AS patient
+    FROM office_record
+    WHERE module_id = ${moduleId}::uuid AND NOT is_archived AND person_key IS NOT NULL AND data ? '_aics_case_id'
+      AND NOT data ? '_aics_client_key' AND coalesce(trim(data->>'patient_deceased_name'), '') <> ''
+      AND lower(coalesce(data->>'assistance_type', '')) NOT LIKE 'burial%'`);
+  const households = new Map<string, Array<{ personKey: string; personFname: string; personMname: string | null; personLname: string }>>();
+  let moved = 0;
+  for (const row of rows) {
+    const asker = await client.citizen.findUnique({ where: { personKey: row.person_key }, select: { personKey: true, personParentKey: true } });
+    if (!asker) continue;
+    const head = asker.personParentKey ?? asker.personKey;
+    let people = households.get(head);
+    if (!people) {
+      people = await client.citizen.findMany({ where: { OR: [{ personKey: head }, { personParentKey: head }], isArchived: false }, select: { personKey: true, personFname: true, personMname: true, personLname: true } });
+      households.set(head, people);
+    }
+    const named = people.filter((person) => namesCitizen(row.patient, person));
+    if (named.length !== 1 || named[0]!.personKey === row.person_key) continue;
+    const beneficiary = named[0]!.personKey;
+    await client.$executeRaw`UPDATE office_record SET person_key = ${beneficiary}::uuid, data = data || ${JSON.stringify({ _aics_client_key: row.person_key })}::jsonb, updated_by = ${AICS_BRIDGE_ACTOR}::uuid WHERE record_key = ${row.record_key}::uuid`;
+    await insertAuditLog(client, { tableName: 'office_record', recordId: row.record_key, action: 'update', actorUserId: AICS_BRIDGE_ACTOR, actorRole: ACTOR.role, changedFields: { personKey: beneficiary, from: row.person_key, reason: 'Filed under the family member the assistance was for' } });
+    moved++;
+  }
+  return moved;
+}
+
 const titleCase = (text: string) => text.toLowerCase().replace(/(^|[\s-])[a-z]/g, (letter) => letter.toUpperCase());
 
 // Makes the client's AICS family composition their household. Adds only:
@@ -314,7 +365,7 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
     running = false;
     throw err;
   }
-  const result: BridgeResult = { received: 0, added: 0, newCitizens: 0, citizensFilledIn: 0, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0 };
+  const result: BridgeResult = { received: 0, added: 0, newCitizens: 0, citizensFilledIn: 0, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0, filedUnderBeneficiary: 0 };
   try {
     const module = await client.officeModule.findFirst({
       where: { slug: AICS_SLUG },
@@ -325,10 +376,12 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
     const field = (key: string) => module.formFields.find((f) => f.key === key);
     const barangays = new Map((await client.barangay.findMany({ select: { code: true, name: true } })).map((b) => [barangayKey(b.name), b.code]));
 
-    // What is already here, as a record or waiting in Duplicate review.
+    // What is already here, as a record or waiting in Duplicate review. person_key
+    // is the AICS client's, also for a release filed under a family member.
     const have = new Map(
       (await client.$queryRaw<Array<{ case_id: string; record_key: string | null; archived: boolean; client_id: string | null; person_key: string | null }>>(Prisma.sql`
-        SELECT data->>'_aics_case_id' AS case_id, record_key::text, is_archived AS archived, data->>'_aics_client_id' AS client_id, person_key::text
+        SELECT data->>'_aics_case_id' AS case_id, record_key::text, is_archived AS archived, data->>'_aics_client_id' AS client_id,
+          coalesce(data->>'_aics_client_key', person_key::text) AS person_key
         FROM office_record WHERE module_id = ${module.id}::uuid AND data ? '_aics_case_id'
         UNION ALL
         SELECT candidate_data->'fields'->>'_aics_case_id', NULL, false, NULL, NULL
@@ -523,6 +576,7 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
       await syncHousehold(client, personKey, person, brgyCode, result);
       await enrol(personKey, person);
     }
+    result.filedUnderBeneficiary = await fileUnderBeneficiaries(client, module.id);
 
     await setSetting(STATE_KEY, JSON.stringify({ since: latest, clientsSince: latestClient, lastRunAt: new Date().toISOString(), lastError: null, lastResult: result } satisfies BridgeState));
     return result;

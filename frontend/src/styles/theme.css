@@ -26,21 +26,12 @@ body { font-family: var(--font-body); }
 .brand-link .brand-image { float: none; margin: 0 0.75rem 0 0.8rem; max-height: 33px; width: auto; background: #fff; }
 .brand-link .brand-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { display: block; font-size: 0.75rem; opacity: 0.7; line-height: 1.1; }
-.user-panel .image { display: flex; align-items: center; }
-.user-panel .avatar {
-  display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
-  background: #047857; color: #fff; font-size: 0.85rem; font-weight: 700;
-}
-.user-panel .info { min-width: 0; }
-.user-panel .info small { display: block; color: #c2c7d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.user-panel .info a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-sidebar .nav-link { cursor: pointer; }
 .nav-sidebar .nav-link > svg.nav-icon { display: inline-block; width: 1.6rem; height: 1.05rem; margin-left: 0.05rem; margin-right: 0.2rem; vertical-align: -0.15em; }
 .nav-sidebar .nav-link > p { white-space: normal; }
 .nav-sidebar .nav-link > p > .right { top: 0.7rem; }
 .sidebar-collapse .main-sidebar:not(:hover) .nav-sidebar .nav-link > p > .right { display: none; }
 .sidebar .form-inline .form-control-sidebar { color: #fff; }
-.sidebar-mini.sidebar-collapse .main-sidebar:not(:hover) .user-panel .info small,
 .sidebar-mini.sidebar-collapse .main-sidebar:not(:hover) .brand-sub { display: none; }
 
 /* ---------- Content header ---------- */

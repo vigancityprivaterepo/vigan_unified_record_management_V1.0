@@ -4,7 +4,7 @@ import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { prisma } from '../lib/prisma';
-import { splitMemberName, syncAics } from '../services/aicsBridge';
+import { namesCitizen, splitMemberName, syncAics } from '../services/aicsBridge';
 import * as config from '../services/config';
 import { setSetting } from '../services/config';
 import { loginAgent } from '../testUtils/loginAgent';
@@ -134,7 +134,7 @@ describe('pulling released assistance from AICS', () => {
     const agent = await loginAgent(app, 'admin.demo');
     const res = await agent.post('/admin/aics-bridge/sync');
     expect(res.status).toBe(200);
-    expect(res.body.lastResult).toEqual({ received: 3, added: 3, newCitizens: 1, citizensFilledIn: 1, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0 });
+    expect(res.body.lastResult).toEqual({ received: 3, added: 3, newCitizens: 1, citizensFilledIn: 1, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0, filedUnderBeneficiary: 0 });
     expect(res.body).toMatchObject({ configured: true, since: '2026-09-03T03:00:00.000Z', lastError: null });
 
     const rows = await records();
@@ -206,6 +206,44 @@ describe('pulling released assistance from AICS', () => {
     expect(await prisma.citizen.count({ where: { personParentKey: head.personKey } })).toBe(4);
     expect((await prisma.citizen.findUniqueOrThrow({ where: { personKey: members[2]!.personKey } })).personBdate?.toISOString().slice(0, 10)).toBe('1956-06-06');
     expect(await prisma.citizen.count({ where: { personLname: 'PONS', personFname: 'GEOZETTE' } })).toBe(1);
+  });
+
+  it('files a release for a family member under that member, and keeps the client who asked', async () => {
+    aics.clients.set(LINDA, { ...aics.clients.get(LINDA), updatedAt: '2026-09-01T00:00:00.000Z', familyMembers: [
+      { name: 'Geozette D. Pons', age: 40, dateOfBirth: '1986-02-14', relationship: 'Daughter', sex: 'Female', occupation: null },
+    ] });
+    aics.releases = [
+      release(1, LINDA),
+      release(2, LINDA, { beneficiaryIsClient: false, beneficiaryName: 'Geozette D. Pons', beneficiaryRelationship: 'Daughter' }),
+      // Not in the household: stays under the client.
+      release(3, LINDA, { beneficiaryIsClient: false, beneficiaryName: 'Ramon Santos', beneficiaryRelationship: 'Neighbor' }),
+      // Burial: stays under the client.
+      release(4, LINDA, { assistanceType: 'burial', beneficiaryIsClient: false, beneficiaryName: 'Geozette Pons' }),
+    ];
+    const agent = await loginAgent(app, 'admin.demo');
+    const res = await agent.post('/admin/aics-bridge/sync');
+    expect(res.body.lastResult).toMatchObject({ added: 4, householdMembersAdded: 1, filedUnderBeneficiary: 1 });
+    const linda = await prisma.citizen.findFirstOrThrow({ where: { personLname: 'PONS', personFname: 'LINDA' } });
+    const geozette = await prisma.citizen.findFirstOrThrow({ where: { personLname: 'PONS', personFname: 'GEOZETTE' } });
+    const rows = await records();
+    expect(rows.map((r) => r.personKey)).toEqual([linda.personKey, geozette.personKey, linda.personKey, linda.personKey]);
+    expect(rows[1]?.data).toMatchObject({ _aics_client_key: linda.personKey, patient_deceased_name: 'GEOZETTE D. PONS' });
+
+    // Later runs: nothing moves again, and the client is still the one brought up to date.
+    aics.clients.set(LINDA, { ...aics.clients.get(LINDA), updatedAt: '2026-09-20T00:00:00.000Z', occupation: 'Vendor' });
+    const again = await agent.post('/admin/aics-bridge/sync');
+    expect(again.body.lastResult).toMatchObject({ added: 0, filedUnderBeneficiary: 0 });
+    expect((await prisma.citizen.findUniqueOrThrow({ where: { personKey: linda.personKey } })).personOccupation).toBe('VENDOR');
+    expect((await prisma.citizen.findUniqueOrThrow({ where: { personKey: geozette.personKey } })).personOccupation).toBeNull();
+  });
+
+  it('tells whether a typed patient name names a citizen', () => {
+    const cecilia = { personFname: 'CECILIA', personMname: 'FORONDA', personLname: 'PAGAOA' };
+    expect(namesCitizen('Cecilia Pagaoa', cecilia)).toBe(true);
+    expect(namesCitizen('CECILIA F. PAGAOA', cecilia)).toBe(true);
+    expect(namesCitizen('Pagaoa, Cecilia Foronda', cecilia)).toBe(true);
+    expect(namesCitizen('Cecilia', cecilia)).toBe(false);
+    expect(namesCitizen('Maria Cecilia Pagaoa', cecilia)).toBe(false);
   });
 
   it('puts a client AICS marked as senior, PWD or solo parent on that CSWD list, once, and never back on after CSWD removed them', async () => {
