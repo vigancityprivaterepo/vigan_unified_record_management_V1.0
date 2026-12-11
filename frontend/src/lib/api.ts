@@ -694,7 +694,7 @@ export type AicsBridgeStatus = {
   since: string | null;
   lastRunAt: string | null;
   lastError: string | null;
-  lastResult: { received: number; added: number; newCitizens: number; citizensFilledIn?: number; householdMembersAdded?: number; householdMembersToCheck?: number; householdMembersSkipped?: number; updated?: number; deathsRecorded?: number; programRecordsAdded?: number; sentToReview: number; withdrawn: number; alreadyHere: number; skippedNoBirthdate: number } | null;
+  lastResult: { received: number; added: number; newCitizens: number; citizensFilledIn?: number; householdMembersAdded?: number; householdMembersToCheck?: number; householdMembersSkipped?: number; updated?: number; deathsRecorded?: number; programRecordsAdded?: number; filedUnderBeneficiary?: number; sentToReview: number; withdrawn: number; alreadyHere: number; skippedNoBirthdate: number } | null;
 };
 
 // Business renewals (BPLO): see backend/src/services/businessRenewals.ts.

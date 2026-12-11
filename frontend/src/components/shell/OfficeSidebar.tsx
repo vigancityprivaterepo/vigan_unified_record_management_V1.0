@@ -14,7 +14,7 @@ export type OfficeTab = 'home' | 'charts' | 'files' | 'gaps' | 'disaster' | 'ren
 // filter box appears. Nothing from other offices or admin ever appears here.
 const FIND_AT = 8;
 
-export function OfficeSidebar({ office, modules, activeTab, onSelect, counts, lists, user }: {
+export function OfficeSidebar({ office, modules, activeTab, onSelect, counts, lists }: {
   office: Office | null;
   modules: OfficeModule[];
   activeTab: OfficeTab;
@@ -22,7 +22,6 @@ export function OfficeSidebar({ office, modules, activeTab, onSelect, counts, li
   counts: Record<string, number | undefined>;
   // Which shared lists this office sees (GET /offices/:id/lists).
   lists?: { programGaps: number; disasterLists: boolean; businessRenewals?: boolean } | null;
-  user: { name: string; detail: string; initials: string };
 }) {
   const short = office ? shortName(office.name) : 'Office';
   const [find, setFind] = useState('');
@@ -30,7 +29,7 @@ export function OfficeSidebar({ office, modules, activeTab, onSelect, counts, li
   const openProgram = activeTab.startsWith('records:') || activeTab.startsWith('intake:') ? activeTab.split(':')[1] : null;
 
   return (
-    <SidebarFrame brand={short} brandSub="City Government of Vigan" user={user}>
+    <SidebarFrame brand={short} brandSub="City Government of Vigan">
       <NavButton active={activeTab === 'home'} icon="home" label="Dashboard" onClick={() => onSelect('home')} />
       <NavButton active={activeTab === 'charts'} icon="viz" label="Charts" onClick={() => onSelect('charts')} />
       <NavButton active={activeTab === 'files'} icon="folder" label="Files" onClick={() => onSelect('files')} />

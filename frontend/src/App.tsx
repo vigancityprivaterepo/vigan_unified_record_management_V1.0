@@ -267,11 +267,6 @@ export default function App() {
     pageElement = Page ? <Page key={seed?.n ?? 0} onNavigate={(t, f) => (f ? openSearch(t, f) : selectTab(t))} initialQuery={seed?.q} /> : <div />;
   }
 
-  const user = {
-    name: displayName,
-    detail: isOfficeStaff ? session.position || ROLE_LABEL[session.role] : ROLE_LABEL[session.role],
-    initials: initials(displayName),
-  };
   // The content header title: the page the crumbs end on; a program's
   // records page is titled with the program.
   const pageTitle = isOfficeStaff && crumbs.length === 3 && activeTab.startsWith('records:') ? crumbs[1]! : crumbs[crumbs.length - 1] ?? '';
@@ -333,7 +328,7 @@ export default function App() {
           <li className={`nav-item dropdown${profileOpen ? ' show' : ''}`}>
             <a href="#" className="nav-link" role="button" aria-haspopup="menu" aria-expanded={profileOpen}
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); setProfileOpen((v) => !v); }}>
-              <span className="nav-avatar" aria-hidden="true">{user.initials}</span>
+              <span className="nav-avatar" aria-hidden="true">{initials(displayName)}</span>
               <span className="nav-text">{displayName}</span>
             </a>
             {profileOpen && (
@@ -353,9 +348,9 @@ export default function App() {
       </nav>
 
       {isOfficeStaff ? (
-        <OfficeSidebar office={office} modules={modules ?? []} activeTab={activeTab as OfficeTab} onSelect={selectTab} counts={counts} lists={officeLists} user={user} />
+        <OfficeSidebar office={office} modules={modules ?? []} activeTab={activeTab as OfficeTab} onSelect={selectTab} counts={counts} lists={officeLists} />
       ) : (
-        <AdminSidebar activeTab={activeTab as AdminTab} onSelect={selectTab} offices={offices} queueCount={queueCount} user={user} only={allowed}
+        <AdminSidebar activeTab={activeTab as AdminTab} onSelect={selectTab} offices={offices} queueCount={queueCount} only={allowed}
           tag={session.role === 'admin' ? 'Administration console' : session.role === 'dpo' ? 'Data Protection Officer' : session.role === 'mayor' ? 'City Mayor (read only)' : 'City view (view only)'} />
       )}
 

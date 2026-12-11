@@ -70,12 +70,11 @@ export const ADMIN_TAB_LABELS: Record<string, string> = {
 };
 
 // The one place every office comes together (AdminLTE main sidebar).
-export function AdminSidebar({ activeTab, onSelect, offices, queueCount, user, only, tag }: {
+export function AdminSidebar({ activeTab, onSelect, offices, queueCount, only, tag }: {
   activeTab: AdminTab;
   onSelect: (tab: AdminTab) => void;
   offices: Office[];
   queueCount: number;
-  user: { name: string; detail: string; initials: string };
   // Under the product name: which console this is.
   tag: string;
   // The pages this account may open (see App.tsx TABS_FOR); every section
@@ -101,7 +100,7 @@ export function AdminSidebar({ activeTab, onSelect, offices, queueCount, user, o
   };
 
   return (
-    <SidebarFrame brand="Vigan City Records" brandSub={tag} user={user}>
+    <SidebarFrame brand="Vigan City Records" brandSub={tag}>
       {MAIN.filter((i) => only.includes(i.key)).map((i) => (
         <NavButton key={i.key} active={isActive(i.key)} icon={i.icon} label={i.label} onClick={() => onSelect(i.key)} />
       ))}
