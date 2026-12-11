@@ -31,17 +31,23 @@ const CHART_LABEL: Record<DashboardWidget['chartType'], string> = {
   number: 'total',
 };
 
-// "Senior citizens · by barangay · bar"
-function describe(w: DashboardWidget): string {
+// "Senior citizens · by barangay · bar". In the chart's own window (`shown`):
+// no chart type, since the chart is on screen, and nothing the title already
+// says ("PWD and Solo Parent by Barangay" needs no "PWD, Solo Parent · by barangay").
+function describe(w: DashboardWidget, shown = false): string {
   const dims = w.groupBy.map((d) => (d.startsWith('field:') ? d.slice(6).replace(/_/g, ' ') : DIMENSION_LABEL[d] ?? d));
   const filters = [w.filterBarangayName, w.filterSex, w.filterMonth, w.filterFieldValue, w.filterAlsoInModuleName && `also in ${w.filterAlsoInModuleName}`].filter(Boolean);
   const measured = w.measures.length === 1 && w.measures[0]!.id === 'count' ? null : w.measures.map((m) => m.label.toLowerCase()).join(' and ');
+  const title = w.title.toLowerCase();
+  const said = (text: string) => shown && title.includes(text.toLowerCase());
+  const sources = w.sourceModules.map((m) => m.name).filter((n) => !said(n));
+  const by = dims.filter((d) => !said(d));
   return [
-    w.sourceModules.map((m) => m.name).join(', '),
-    measured,
-    dims.length ? `by ${dims.join(' and ')}` : null,
+    sources.join(', '),
+    measured && !said(measured) ? measured : null,
+    by.length ? `by ${by.join(' and ')}` : null,
     filters.length ? `only ${filters.join(', ')}` : null,
-    CHART_LABEL[w.chartType],
+    shown ? null : CHART_LABEL[w.chartType],
   ]
     .filter(Boolean)
     .join(' · ');
@@ -99,7 +105,6 @@ export function VisualizationBoard({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const officeByName = (name: string): Office | undefined => offices.find((o) => o.name === name);
-  const hueOfOffice = (name: string) => officeAppearance(officeByName(name) ?? null).hue;
   const opened = widgets?.find((w) => w.id === openId) ?? null;
 
   async function handleCreate(values: VisualizationFormValues) {
@@ -244,7 +249,7 @@ export function VisualizationBoard({
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--t-muted)', marginTop: 2 }}>{describe(w)}</div>
                 </div>
-                <WidgetPreview widget={w} hue={hueOfOffice(w.sourceModules[0]?.officeName ?? '')} loadData={wapi.data} />
+                <WidgetPreview widget={w} loadData={wapi.data} />
               </button>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 {toggleButton(w)}
@@ -264,11 +269,13 @@ export function VisualizationBoard({
       {opened && (
         <Modal title={opened.title} eyebrow={officesOf(opened).map(shortName).join(' · ')} full onClose={() => open(null)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ fontSize: 14, color: 'var(--t-muted)' }}>
-              {describe(opened)}
-              {opened.hasSampleData && <span className="ws-sample-tag">Sample data, not real records</span>}
-            </div>
-            <WidgetCard widget={opened} loadData={wapi.data} tall selected={pickedLabel} onSelect={(l) => setPickedLabel((cur) => (cur === l ? null : l))} />
+            {(describe(opened, true) || opened.hasSampleData) && (
+              <div style={{ fontSize: 14, color: 'var(--t-muted)' }}>
+                {describe(opened, true)}
+                {opened.hasSampleData && <span className="ws-sample-tag">Sample data, not real records</span>}
+              </div>
+            )}
+            <WidgetCard widget={opened} loadData={wapi.data} tall bare selected={pickedLabel} onSelect={(l) => setPickedLabel((cur) => (cur === l ? null : l))} />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {toggleButton(opened)}
               <span style={{ flex: 1 }} />
