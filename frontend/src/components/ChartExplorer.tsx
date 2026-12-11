@@ -37,6 +37,31 @@ function show(value: unknown, key: string): string {
   return String(value);
 }
 
+// Long values (a business with many lines of business, for example) would
+// stretch a row to many lines, so they start shortened with a toggle.
+const LONG_TEXT_LIMIT = 60;
+
+function LongText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (text.length <= LONG_TEXT_LIMIT) return <>{text}</>;
+  const cut = text.slice(0, LONG_TEXT_LIMIT);
+  const short = (cut.lastIndexOf(' ') > 30 ? cut.slice(0, cut.lastIndexOf(' ')) : cut).replace(/[\s;,-]+$/, '');
+  return (
+    <>
+      {open ? text : `${short}…`}{' '}
+      <button
+        type="button"
+        className="btn btn-link btn-sm p-0 align-baseline"
+        style={{ whiteSpace: 'nowrap' }}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        {open ? 'Show less' : 'Show more'}
+      </button>
+    </>
+  );
+}
+
 type Tab = 'records' | 'history' | 'profile';
 
 // withRecords false: a view-only account, which may see the numbers but not
@@ -142,7 +167,7 @@ function Records({ base, moduleId, label }: { base: string; moduleId: string; la
                 <td style={{ whiteSpace: 'nowrap' }}>{r.addedOn}{r.sample && <span className="ws-sample-tag">Sample</span>}</td>
                 {people && <td className="cell-name" style={{ whiteSpace: 'nowrap' }}>{r.person ?? ''}</td>}
                 {people && <td style={{ whiteSpace: 'nowrap' }}>{r.barangay ?? ''}</td>}
-                {data.columns.map((c) => <td key={c.key}>{show(r.values[c.key], c.key)}</td>)}
+                {data.columns.map((c) => <td key={c.key}><LongText text={show(r.values[c.key], c.key)} /></td>)}
               </tr>
             ))}
           </tbody>
