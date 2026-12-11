@@ -41,7 +41,7 @@ describe('view-only account for city officials', () => {
     for (const path of [
       '/admin/dashboard/summary', '/admin/insights/summary', '/admin/insights/sankey', '/admin/insights/office-breakdown',
       '/admin/insights/questions', '/admin/insights/attention', '/admin/insights/overview', '/admin/dashboard/widgets', '/admin/offices', `/admin/offices/${senior.officeId}/modules`,
-      '/admin/program-gaps', '/admin/assistance', '/barangays',
+      '/admin/program-gaps', '/admin/assistance', '/barangays', '/admin/barangay-profiles', '/admin/barangay-profiles/VIG-001',
       `/admin/dashboard/widgets/${chart.body.id as string}/data`,
       `/admin/dashboard/widgets/${chart.body.id as string}/explore/history`,
       `/admin/dashboard/widgets/${chart.body.id as string}/explore/profile`,

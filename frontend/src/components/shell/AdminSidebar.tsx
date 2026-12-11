@@ -10,6 +10,7 @@ export type AdminTab =
   | 'visualizations:create'
   | 'citizens'
   | 'households'
+  | 'barangays'
   | 'gaps'
   | 'assistance'
   | 'disaster'
@@ -37,6 +38,7 @@ const MAIN: Array<{ key: AdminTab; label: string; icon: string }> = [
 const PEOPLE: Array<{ key: AdminTab; label: string; icon: string }> = [
   { key: 'citizens', label: 'Citizens', icon: 'users' },
   { key: 'households', label: 'Households', icon: 'home' },
+  { key: 'barangays', label: 'Barangays', icon: 'pin' },
 ];
 const LISTS: Array<{ key: AdminTab; label: string; icon: string }> = [
   { key: 'gaps', label: 'Program gaps', icon: 'target' },

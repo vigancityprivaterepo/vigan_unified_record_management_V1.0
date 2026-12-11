@@ -72,6 +72,9 @@
 .of-actions { white-space: nowrap; text-align: right; }
 .of-table td { vertical-align: middle; }
 .of-actions > * { vertical-align: middle; }
+/* View, Download and More: one height, one gap. */
+.of-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px; font-size: 14px; line-height: 1; }
+.of-actions .btn + .btn { margin-left: 6px; }
 
 .of-ext {
   flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;

@@ -6,7 +6,7 @@ import { sendError } from '../lib/errors';
 import { parsePage } from '../lib/pagination';
 import { getPrismaForRole } from '../lib/prismaByRole';
 import { requireRole } from '../middleware/auth';
-import { listFlagged, maskedDetails, mayorSummary, NEEDS, residentProfile, SECTORS, type MayorFilters, type Need, type Sector } from '../services/mayorDashboard';
+import { FAIRNESS_KINDS, fairness, listFairness, listFlagged, maskedDetails, mayorSummary, NEEDS, residentProfile, SECTORS, type FairnessKind, type MayorFilters, type Need, type Sector } from '../services/mayorDashboard';
 
 // The mayor's dashboard (services/mayorDashboard.ts). Open to the mayor and
 // the DPO only, read only. Every list, profile and "Show" is written to the
@@ -61,4 +61,20 @@ mayorDashboardRouter.get('/residents/:personKey/details', asyncHandler(async (re
   if (!details) { sendError(res, 404, 'NOT_FOUND', 'No such resident'); return; }
   await log(req, key, { event: 'mayor-dashboard:show-details', fields: ['birthdate', 'street'] });
   res.json(details);
+}));
+
+// Fair share (services/mayorDashboard.ts fairness): the households behind a
+// count. Names, so mayor and DPO only, and logged like the list above.
+mayorDashboardRouter.get('/fairness/households', asyncHandler(async (req, res) => {
+  const kind = req.query.kind;
+  if (typeof kind !== 'string' || !(FAIRNESS_KINDS as readonly string[]).includes(kind)) { sendError(res, 400, 'VALIDATION_ERROR', `kind must be one of ${FAIRNESS_KINDS.join(', ')}`); return; }
+  const barangayCode = typeof req.query.barangayCode === 'string' && req.query.barangayCode !== '' ? req.query.barangayCode : undefined;
+  const page = parsePage(req.query.page);
+  const list = await listFairness(getPrismaForRole('admin'), kind as FairnessKind, barangayCode, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
+  await log(req, null, { view: 'mayor-dashboard:fairness', kind, barangayCode: barangayCode ?? null, rows: list.items.length, personKeys: list.items.map((i) => i.headKey) });
+  res.json({ ...list, page, pageSize: PAGE_SIZE });
+}));
+
+mayorDashboardRouter.get('/fairness', asyncHandler(async (_req, res) => {
+  res.json(await fairness(getPrismaForRole('admin')));
 }));

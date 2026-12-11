@@ -68,6 +68,30 @@ describe("mayor's dashboard (/admin/mayor-dashboard)", () => {
     expect((await mayor.get('/admin/mayor-dashboard?view=flagged&q=lola')).body.total).toBe(1);
   });
 
+  it('sets needy households with no help beside households helped many times that are not flagged', async () => {
+    const { lola } = await setup();
+    const brgy = (await prisma.barangay.findFirstOrThrow({ orderBy: { code: 'asc' } })).code;
+    // Helped 4 times in the last 12 months, no need on record.
+    const often = await prisma.citizen.create({ data: { personLname: 'OFTEN', personFname: 'ROSA', personBdate: new Date('1990-01-01'), personBrgyCode: brgy, personIsHead: true } });
+    await prisma.citizen.create({ data: { personLname: 'OFTEN', personFname: 'BEN', personBdate: new Date('2015-01-01'), personBrgyCode: brgy, personParentKey: often.personKey } });
+    for (let i = 0; i < 4; i++) await prisma.officeRecord.create({ data: { moduleId: aidId, personKey: often.personKey, data: {}, createdBy: actor, updatedBy: actor } });
+
+    const mayor = await loginAgent(app, 'mayor.demo');
+    const fair = (await mayor.get('/admin/mayor-dashboard/fairness')).body;
+    expect(fair.totals).toMatchObject({ needy: 1, needyNoHelp: 1, helpedMany: 1, helpedManyNotNeedy: 1 });
+    expect(fair.byBarangay.find((b: { code: string }) => b.code === brgy)).toMatchObject({ needyNoHelp: 1, helpedManyNotNeedy: 1 });
+
+    const needy = (await mayor.get('/admin/mayor-dashboard/fairness/households?kind=needy_no_help')).body;
+    expect(needy.items).toEqual([expect.objectContaining({ headKey: lola.personKey, head: 'LOLA NEEDY', releases12m: 0, lastAssisted: null })]);
+    const helped = (await mayor.get(`/admin/mayor-dashboard/fairness/households?kind=helped_not_needy&barangayCode=${brgy}`)).body;
+    expect(helped.items).toEqual([expect.objectContaining({ headKey: often.personKey, head: 'ROSA OFTEN', members: 2, releases12m: 4 })]);
+    expect((await mayor.get('/admin/mayor-dashboard/fairness/households?kind=everyone')).status).toBe(400);
+    const logged = await prisma.auditLog.findMany({ where: { tableName: 'Citizen', action: 'read', actorRole: 'mayor' } });
+    expect(logged.filter((l) => (l.changedFields as { view?: string }).view === 'mayor-dashboard:fairness')).toHaveLength(2);
+    // Names: never for the administrator.
+    expect((await (await loginAgent(app, 'admin.demo')).get('/admin/mayor-dashboard/fairness/households?kind=needy_no_help')).status).toBe(403);
+  });
+
   it('is open to the mayor and the DPO only', async () => {
     await setup();
     expect((await (await loginAgent(app, 'dpo.demo')).get('/admin/mayor-dashboard')).status).toBe(200);

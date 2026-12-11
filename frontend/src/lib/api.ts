@@ -783,6 +783,22 @@ export type AccessNotification = {
 // A DPO or mayor account waiting for the DPO to switch it on.
 export type WaitingAccount = { id: string; username: string; fullName: string; position: string | null; role: 'dpo' | 'mayor'; createdAt: string };
 
+// Barangay profiles: backend services/barangayProfile.ts. Counts only.
+export type BarangayRow = { code: string; name: string; residents: number; households: number; seniors: number; householdsAssisted: number; needyNoHelp: number; helpedManyNotNeedy: number };
+export type BarangayProfile = {
+  code: string; name: string; heritageZone: boolean;
+  people: { residents: number; households: number; female: number; male: number; ages: { under5: number; from5to17: number; from18to59: number; over60: number; unknown: number } };
+  vulnerable: { people: number; households: number; evacuatedNow: number; senior: number; young_child: number; pwd: number; pregnant: number; solo_parent: number };
+  programs: Array<{ moduleId: string; name: string; office: string; residents: number }>;
+  assistance: { from: string; to: string; releases: number; value: number; households: { total: number; never: number; once: number; few: number; many: number }; programs: Array<{ name: string; office: string; releases: number; value: number; hasAmount: boolean }> };
+  fairShare: { households: number; needy: number; needyNoHelp: number; helpedMany: number; helpedManyNotNeedy: number; helpedManyAt: number };
+  businesses: { total: number; renewed: number; notRenewed: number; lapsedLonger: number; year: number };
+};
+// Fair share: backend services/mayorDashboard.ts fairness.
+export type FairnessKind = 'needy_no_help' | 'helped_not_needy';
+export type FairnessRow = { code: string | null; name: string | null; households: number; needy: number; needyNoHelp: number; helpedMany: number; helpedManyNotNeedy: number };
+export type FairHousehold = { headKey: string; head: string; barangay: string | null; members: number; releases12m: number; lastAssisted: string | null; needPoints: number };
+
 // The mayor's dashboard: backend services/mayorDashboard.ts.
 export type MayorSector = 'senior' | 'pwd' | 'solo_parent' | 'fourps';
 export type MayorNeed = 'sector' | 'living' | 'income' | 'requests';
@@ -947,6 +963,12 @@ export const api = {
   notifications: () => request<{ unread: number; items: AccessNotification[]; accounts: WaitingAccount[] }>('/admin/notifications'),
   activateOversightAccount: (id: string) => request<{ oneTimePassword: string }>(`/admin/notifications/accounts/${id}/activate`, { method: 'POST' }),
   markNotificationsSeen: () => request<void>('/admin/notifications/seen', { method: 'POST' }),
+  barangayProfiles: () => request<BarangayRow[]>('/admin/barangay-profiles'),
+  barangayProfile: (code: string) => request<BarangayProfile>(`/admin/barangay-profiles/${encodeURIComponent(code)}`),
+  fairness: () => request<{ totals: FairnessRow; byBarangay: FairnessRow[] }>('/admin/mayor-dashboard/fairness'),
+  // Names: mayor and DPO only; every call is written to the audit log.
+  fairHouseholds: (kind: FairnessKind, barangayCode?: string, page = 1) =>
+    request<Paginated<FairHousehold>>(`/admin/mayor-dashboard/fairness/households${queryString({ kind, barangayCode, page })}`),
   mayorDashboard: (f: MayorFilters) => request<MayorDashboard>(`/admin/mayor-dashboard${queryString(f)}`),
   mayorResident: (personKey: string) => request<MayorResident>(`/admin/mayor-dashboard/residents/${personKey}`),
   // The masked details; every call is written to the audit log.

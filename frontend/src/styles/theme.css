@@ -27,7 +27,24 @@ body { font-family: var(--font-body); }
 .brand-link .brand-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { display: block; font-size: 0.75rem; opacity: 0.7; line-height: 1.1; }
 .nav-sidebar .nav-link { cursor: pointer; }
-.nav-sidebar .nav-link > svg.nav-icon { display: inline-block; width: 1.6rem; height: 1.05rem; margin-left: 0.05rem; margin-right: 0.2rem; vertical-align: -0.15em; }
+/* Each menu item leads with its icon on a small tile in the icon's own colour
+   (SidebarFrame.tsx tileColor), so the menu reads by picture first. */
+.nav-sidebar .nav-link { gap: 0.7rem; padding-top: 0.4rem; padding-bottom: 0.4rem; }
+.nav-sidebar .nav-link > .nav-tile {
+  flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin: 0; border-radius: 8px;
+  background: color-mix(in srgb, var(--tile, #cbd5e1) 16%, transparent); color: var(--tile, #cbd5e1); transition: background-color .15s ease, color .15s ease;
+}
+.nav-sidebar .nav-link:hover > .nav-tile { background: color-mix(in srgb, var(--tile, #cbd5e1) 26%, transparent); }
+.nav-sidebar .nav-link.active > .nav-tile { background: rgb(255 255 255 / .2); color: #fff; }
+[class*="sidebar-light-"] .nav-sidebar .nav-link > .nav-tile { background: color-mix(in srgb, var(--tile, #64748b) 22%, transparent); color: color-mix(in srgb, var(--tile, #64748b) 45%, #1f2937); }
+[class*="sidebar-light-"] .nav-sidebar .nav-link:hover > .nav-tile { background: color-mix(in srgb, var(--tile, #64748b) 34%, transparent); }
+[class*="sidebar-light-"] .nav-sidebar .nav-link.active > .nav-tile { background: rgb(255 255 255 / .22); color: #fff; }
+.nav-sidebar .nav-link > p { font-size: 0.95rem; }
+.nav-sidebar .nav-header { padding-top: 1rem; font-size: 0.72rem; letter-spacing: .06em; opacity: .75; }
+/* Collapsed: just the tiles, centred. */
+.sidebar-mini.sidebar-collapse .main-sidebar:not(:hover) .nav-sidebar .nav-link { justify-content: center; gap: 0; }
+.sidebar-mini.sidebar-collapse .main-sidebar:not(:hover) .nav-sidebar .nav-link > p { display: none; }
+@media (prefers-reduced-motion: reduce) { .nav-sidebar .nav-link > .nav-tile { transition: none; } }
 .nav-sidebar .nav-link > p { white-space: normal; }
 .nav-sidebar .nav-link > p > .right { top: 0.7rem; }
 .sidebar-collapse .main-sidebar:not(:hover) .nav-sidebar .nav-link > p > .right { display: none; }
