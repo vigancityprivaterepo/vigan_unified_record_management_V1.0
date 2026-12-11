@@ -187,7 +187,8 @@ function OfficeCharts({ modules, stats, counts, onGo }: {
           <Card title="Records by program" maximizable tools={<a href="#" className="lte-card-link" onClick={(e) => { e.preventDefault(); onGo('charts'); }}>View report</a>}>
             <CardFigure value={sum(perModule.map((p) => p.lastYear)).toLocaleString()} caption={`Records added in ${year - 1}`} />
             <LteBarChart label={`Records added per program, ${year} against ${year - 1}`} labels={perModule.map((p) => shortLabel(p.m.name))}
-              series={[{ name: String(year), data: perModule.map((p) => p.thisYear) }, { name: String(year - 1), data: perModule.map((p) => p.lastYear) }]} />
+              series={[{ name: String(year), data: perModule.map((p) => p.thisYear) }, { name: String(year - 1), data: perModule.map((p) => p.lastYear) }]}
+              onSelect={(i) => onGo(`records:${perModule[i]!.m.id}`)} selectHint="Click to open the records" />
           </Card>
         </div>
       </div>

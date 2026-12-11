@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, type DashboardWidget, type WidgetSeriesRow } from '@/lib/api';
-import { capSlices, mutedColor, seriesColor, MAX_DONUT_SLICES } from '@/lib/chartTheme';
-import { officeColor } from '@/lib/officeTheme';
+import { capSlices, ltePrimary, mutedColor, seriesColor, MAX_DONUT_SLICES } from '@/lib/chartTheme';
 import { widgetSeries } from '@/lib/widgetSeries';
 
 const MAX_BARS = 6;
 
 // Compact, axis-free thumbnail of a saved widget for the Visualizations
-// grid. Bars (for bar and line widgets) take the first source's office
-// color; the full chart with axes and tooltips is WidgetCard on the Dashboard.
-export function WidgetPreview({ widget, hue, loadData }: { widget: DashboardWidget; hue: number; loadData?: (id: string) => Promise<WidgetSeriesRow[]> }) {
+// grid. Bars (for bar and line widgets) and the big number are in the theme's
+// primary (emerald), the colour the full chart (WidgetCard) draws them in.
+export function WidgetPreview({ widget, loadData }: { widget: DashboardWidget; loadData?: (id: string) => Promise<WidgetSeriesRow[]> }) {
   const [rows, setRows] = useState<WidgetSeriesRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The Visualizations grid can hold a hundred charts; each one asks for its
@@ -47,7 +46,7 @@ export function WidgetPreview({ widget, hue, loadData }: { widget: DashboardWidg
   if (widget.chartType === 'number') {
     return (
       <div className="ws-viz-preview" style={{ alignItems: 'center' }}>
-        <span style={{ fontSize: 44, fontWeight: 600, letterSpacing: '-0.01em', color: officeColor(hue, 'deep') }}>
+        <span style={{ fontSize: 44, fontWeight: 600, letterSpacing: '-0.01em', color: ltePrimary() }}>
           {points.reduce((a, p) => a + p.value, 0).toLocaleString()}
         </span>
       </div>
@@ -96,7 +95,7 @@ export function WidgetPreview({ widget, hue, loadData }: { widget: DashboardWidg
     <div className="ws-viz-preview" role="img" aria-label={`${widget.title} preview`}>
       {shown.map((p) => (
         <div key={p.label} className="ws-viz-bar" title={`${p.label}: ${p.value.toLocaleString()}`}
-          style={{ height: `${Math.max(6, (p.value / max) * 100)}%`, background: officeColor(hue, 'chart') }} />
+          style={{ height: `${Math.max(6, (p.value / max) * 100)}%`, background: ltePrimary() }} />
       ))}
     </div>
   );
