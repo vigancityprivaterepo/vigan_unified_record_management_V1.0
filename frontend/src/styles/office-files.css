@@ -112,6 +112,27 @@
 .of-frame { flex: 1; width: 100%; min-height: 70vh; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
 .of-image { max-width: 100%; max-height: 75vh; object-fit: contain; align-self: center; border-radius: 8px; }
 
+/* Word and Excel files drawn on the page (OfficeFilesPage DocumentView). */
+.of-doc { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.of-doc-page { max-height: 70vh; overflow: auto; padding: 32px 40px; background: #fff; border: 1px solid var(--border); border-radius: 8px; color: #212529; font-size: 15px; line-height: 1.6; }
+.of-doc-page p { margin: 0 0 8px; white-space: pre-wrap; }
+.of-doc-page h2, .of-doc-page h3, .of-doc-page h4 { margin: 16px 0 8px; font-weight: 600; white-space: pre-wrap; }
+.of-doc-page h2 { font-size: 1.4rem; }
+.of-doc-page h3 { font-size: 1.2rem; }
+.of-doc-page h4 { font-size: 1.05rem; }
+.of-doc-li { padding-left: 1.4em; position: relative; }
+.of-doc-li::before { content: '\2022'; position: absolute; left: 0.4em; }
+.of-doc-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+.of-doc-table td { border: 1px solid #dee2e6; padding: 6px 8px; vertical-align: top; }
+.of-doc-table td p { margin: 0; }
+.of-doc-note { margin: 0; font-size: 13px; color: var(--t-muted); }
+.of-sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.of-sheet { max-height: 70vh; overflow: auto; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+.of-sheet table { border-collapse: collapse; font-size: 14px; }
+.of-sheet th, .of-sheet td { border: 1px solid #dee2e6; padding: 4px 8px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.of-sheet th { position: sticky; top: 0; background: #f4f6f9; font-weight: 600; color: #495057; text-align: center; }
+.of-sheet tbody th { position: sticky; left: 0; top: auto; }
+
 @media (max-width: 860px) {
   .of-head { flex-wrap: wrap; }
   .of-head-actions { width: 100%; justify-content: flex-start; }

@@ -27,8 +27,10 @@ body { font-family: var(--font-body); }
 .brand-link .brand-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { display: block; font-size: 0.75rem; opacity: 0.7; line-height: 1.1; }
 .nav-sidebar .nav-link { cursor: pointer; }
-/* Each menu item leads with its icon on a small tile in the icon's own colour
-   (SidebarFrame.tsx tileColor), so the menu reads by picture first. */
+/* Each menu item leads with its icon on a small tile, all in one colour,
+   so the menu reads by picture first without getting busy. */
+.nav-sidebar { --tile: #7dd3fc; }
+[class*="sidebar-light-"] .nav-sidebar { --tile: #0284c7; }
 .nav-sidebar .nav-link { gap: 0.7rem; padding-top: 0.4rem; padding-bottom: 0.4rem; }
 .nav-sidebar .nav-link > .nav-tile {
   flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin: 0; border-radius: 8px;
