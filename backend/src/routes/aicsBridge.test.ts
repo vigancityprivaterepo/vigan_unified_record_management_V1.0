@@ -103,6 +103,7 @@ describe('pulling released assistance from AICS', () => {
     await prisma.officeRecord.deleteMany({ where: { moduleId } });
     await resetDb();
     await setSetting('AICS_BRIDGE_STATE', '');
+    await prisma.appSetting.deleteMany({ where: { key: { startsWith: 'AICS_CLIENT:' } } });
     aics.calls.length = 0;
     aics.refuse = 0;
     aics.clients.clear();
@@ -134,7 +135,7 @@ describe('pulling released assistance from AICS', () => {
     const agent = await loginAgent(app, 'admin.demo');
     const res = await agent.post('/admin/aics-bridge/sync');
     expect(res.status).toBe(200);
-    expect(res.body.lastResult).toEqual({ received: 3, added: 3, newCitizens: 1, citizensFilledIn: 1, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0, filedUnderBeneficiary: 0 });
+    expect(res.body.lastResult).toEqual({ received: 3, added: 3, newCitizens: 1, citizensFilledIn: 1, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0, filedUnderBeneficiary: 0, citizensUpdated: 0 });
     expect(res.body).toMatchObject({ configured: true, since: '2026-09-03T03:00:00.000Z', lastError: null });
 
     const rows = await records();
@@ -206,6 +207,58 @@ describe('pulling released assistance from AICS', () => {
     expect(await prisma.citizen.count({ where: { personParentKey: head.personKey } })).toBe(4);
     expect((await prisma.citizen.findUniqueOrThrow({ where: { personKey: members[2]!.personKey } })).personBdate?.toISOString().slice(0, 10)).toBe('1956-06-06');
     expect(await prisma.citizen.count({ where: { personLname: 'PONS', personFname: 'GEOZETTE' } })).toBe(1);
+  });
+
+  it('updates the same people when AICS edits a name or birthdate, instead of adding new ones', async () => {
+    aics.clients.set(LINDA, { ...aics.clients.get(LINDA), updatedAt: '2026-09-01T00:00:00.000Z', familyMembers: [
+      { name: 'Janna Pons', age: 26, dateOfBirth: '2000-01-01', relationship: 'Daughter', sex: 'Female', occupation: null },
+      { name: 'Nena Pons', age: 70, dateOfBirth: null, relationship: 'Sister', sex: 'Female', occupation: null },
+    ] });
+    aics.releases = [release(1, LINDA)];
+    const agent = await loginAgent(app, 'admin.demo');
+    expect((await agent.post('/admin/aics-bridge/sync')).body.lastResult).toMatchObject({ added: 1, householdMembersAdded: 2 });
+    const head = await prisma.citizen.findFirstOrThrow({ where: { personLname: 'PONS', personFname: 'LINDA' } });
+    const janna = await prisma.citizen.findFirstOrThrow({ where: { personFname: 'JANNA' } });
+    const nena = await prisma.citizen.findFirstOrThrow({ where: { personFname: 'NENA' } });
+    const people = await prisma.citizen.count();
+
+    // AICS corrects the client's first name and birthdate, renames two family
+    // members (one matched by birthdate, one with none by relationship and sex),
+    // and releases more help under the corrected name.
+    aics.clients.set(LINDA, { ...aics.clients.get(LINDA), firstName: 'LYNDA', dateOfBirth: '1960-07-19', updatedAt: '2026-09-20T00:00:00.000Z', familyMembers: [
+      { name: 'Joanna Pons', age: 26, dateOfBirth: '2000-01-01', relationship: 'Daughter', sex: 'Female', occupation: null },
+      { name: 'Nina Pons', age: 70, dateOfBirth: null, relationship: 'Sister', sex: 'Female', occupation: null },
+    ] });
+    aics.releases = [release(2, LINDA, { amount: 2500 })];
+    const again = await agent.post('/admin/aics-bridge/sync');
+    expect(again.body.lastResult).toMatchObject({ added: 1, newCitizens: 0, householdMembersAdded: 0, citizensUpdated: 3 });
+    expect(await prisma.citizen.count()).toBe(people);
+    expect(await prisma.citizen.findUniqueOrThrow({ where: { personKey: head.personKey } })).toMatchObject({ personFname: 'LYNDA', personLname: 'PONS' });
+    expect((await prisma.citizen.findUniqueOrThrow({ where: { personKey: head.personKey } })).personBdate?.toISOString().slice(0, 10)).toBe('1960-07-19');
+    expect(await prisma.citizen.findUniqueOrThrow({ where: { personKey: janna.personKey } })).toMatchObject({ personFname: 'JOANNA', personParentKey: head.personKey });
+    expect(await prisma.citizen.findUniqueOrThrow({ where: { personKey: nena.personKey } })).toMatchObject({ personFname: 'NINA' });
+    expect((await records()).map((r) => r.personKey)).toEqual([head.personKey, head.personKey]);
+    const logs = await prisma.auditLog.findMany({ where: { tableName: 'Citizen', recordId: janna.personKey, action: 'update' } });
+    expect(logs.map((l) => l.changedFields)).toContainEqual(expect.objectContaining({ personFname: { from: 'JANNA', to: 'JOANNA' }, reason: 'Changed in AICS' }));
+  });
+
+  it('renames a family member it added even for a client read before it kept a copy of AICS', async () => {
+    aics.clients.set(LINDA, { ...aics.clients.get(LINDA), updatedAt: '2026-09-01T00:00:00.000Z', familyMembers: [
+      { name: 'Janna Pons', age: 26, dateOfBirth: '2000-01-01', relationship: 'Daughter', sex: 'Female', occupation: null },
+    ] });
+    aics.releases = [release(1, LINDA)];
+    const agent = await loginAgent(app, 'admin.demo');
+    await agent.post('/admin/aics-bridge/sync');
+    const janna = await prisma.citizen.findFirstOrThrow({ where: { personFname: 'JANNA' } });
+    await prisma.appSetting.deleteMany({ where: { key: { startsWith: 'AICS_CLIENT:' } } });
+
+    aics.clients.set(LINDA, { ...aics.clients.get(LINDA), updatedAt: '2026-09-20T00:00:00.000Z', familyMembers: [
+      { name: 'Joanna Pons', age: 26, dateOfBirth: '2000-01-01', relationship: 'Daughter', sex: 'Female', occupation: null },
+    ] });
+    const again = await agent.post('/admin/aics-bridge/sync');
+    expect(again.body.lastResult).toMatchObject({ householdMembersAdded: 0, citizensUpdated: 1 });
+    expect(await prisma.citizen.findUniqueOrThrow({ where: { personKey: janna.personKey } })).toMatchObject({ personFname: 'JOANNA' });
+    expect(await prisma.citizen.count({ where: { personFname: { in: ['JANNA', 'JOANNA'] } } })).toBe(1);
   });
 
   it('files a release for a family member under that member, and keeps the client who asked', async () => {
