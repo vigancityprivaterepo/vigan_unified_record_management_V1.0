@@ -122,6 +122,8 @@ export type OfficeFileItem = {
   updatedAt: string;
   addedBy: string | null;
   opensInBrowser: boolean;
+  // PDFs, images, and Word/Excel files the Files page draws itself.
+  canPreview: boolean;
 };
 export type OfficeFolderItem = { id: string; name: string; count: number };
 export type OfficeFilesOverview = { folders: OfficeFolderItem[]; unfiled: number; total: number; years: number[]; docTypes: string[] };
@@ -130,6 +132,16 @@ export type OfficeFileDetails = { title?: string; docType?: string; docDate?: st
 
 // Fetches a file with the session cookie for the in-page preview; the
 // caller revokes the returned object URL when the preview closes.
+async function fileBytes(path: string): Promise<ArrayBuffer> {
+  const res = await fetch(`${BACKEND_URL}${path}`, { credentials: 'include' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const err = body?.error ?? { code: 'UNKNOWN_ERROR', message: `Could not open the file (status ${res.status})` };
+    throw new ApiError(res.status, err.code, err.message, err.details);
+  }
+  return res.arrayBuffer();
+}
+
 async function objectUrl(path: string): Promise<string> {
   const res = await fetch(`${BACKEND_URL}${path}`, { credentials: 'include' });
   if (!res.ok) {
@@ -1007,6 +1019,8 @@ export const api = {
     request<{ id: string; changed: number }>(`/offices/${officeId}/files/${fileId}`, { method: 'PATCH', body: JSON.stringify(details) }),
   archiveOfficeFile: (officeId: string, fileId: string) => request<void>(`/offices/${officeId}/files/${fileId}`, { method: 'DELETE' }),
   officeFileUrl: (officeId: string, fileId: string) => objectUrl(`/offices/${officeId}/files/${fileId}/content`),
+  // A Word/Excel file's bytes, for drawing it on the page (logged as a view).
+  officeFileBytes: (officeId: string, fileId: string) => fileBytes(`/offices/${officeId}/files/${fileId}/content?preview=1`),
   downloadOfficeFile: (officeId: string, file: { id: string; originalName: string }) =>
     download(`/offices/${officeId}/files/${file.id}/content?download=1`, file.originalName),
   // Program gaps and disaster lists: officeId set = that office's own view

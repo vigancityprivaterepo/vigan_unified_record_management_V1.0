@@ -65,6 +65,11 @@ describe('office files', () => {
     expect(Buffer.from(view.body).subarray(0, 4).toString()).toBe('%PDF');
     const word = list.body.items.find((f: { opensInBrowser: boolean }) => !f.opensInBrowser);
     expect((await staff.get(`/offices/${cswdId}/files/${word.id}/content`)).headers['content-disposition']).toMatch(/^attachment.*UTF-8''Pa%C3%B1gasinan/);
+    // A .docx can be viewed on the page: listed as previewable, and ?preview=1 is logged as a view.
+    expect(word).toMatchObject({ opensInBrowser: false, canPreview: true });
+    expect((await staff.get(`/offices/${cswdId}/files/${word.id}/content`).query({ preview: '1' })).status).toBe(200);
+    const wordLog = await prisma.auditLog.findMany({ where: { tableName: 'office_file', recordId: word.id, action: 'read' } });
+    expect(wordLog.map((l) => (l.changedFields as { event: string }).event).sort()).toEqual(['file_download', 'file_view']);
 
     const logged = await prisma.auditLog.findMany({ where: { tableName: 'office_file', recordId: pdf.id } });
     expect(logged.map((l) => l.action).sort()).toEqual(['insert', 'read']);
@@ -131,6 +136,10 @@ describe('office files', () => {
     const mayor = await loginAgent(app, 'mayor.demo');
     expect((await mayor.get(`/offices/${cswdId}/files/${id}/content`)).status).toBe(200);
     expect((await mayor.get(`/offices/${cswdId}/files/${id}/content`).query({ download: '1' })).status).toBe(403);
+    // A Word file: the mayor may view it on the page but not download it.
+    const docxId = (await cswd.post(`/offices/${cswdId}/files`).field('docType', 'Letter').attach('files', DOCX, 'letter.docx')).body.created[0].id;
+    expect((await mayor.get(`/offices/${cswdId}/files/${docxId}/content`).query({ preview: '1' })).status).toBe(200);
+    expect((await mayor.get(`/offices/${cswdId}/files/${docxId}/content`)).status).toBe(403);
     expect((await mayor.post(`/offices/${cswdId}/folders`).send({ name: 'Mayor' })).status).toBe(403);
   });
 });

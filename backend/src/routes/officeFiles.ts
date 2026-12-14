@@ -6,7 +6,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { insertAuditLog } from '../lib/auditLog';
 import { readDocument, uploadDocument } from '../lib/documentStorage';
 import { sendError } from '../lib/errors';
-import { checkedMimeType, MAX_OFFICE_FILES_PER_UPLOAD, officeFileUpload, opensInBrowser } from '../lib/officeFileUpload';
+import { canPreview, checkedMimeType, MAX_OFFICE_FILES_PER_UPLOAD, officeFileUpload, opensInBrowser } from '../lib/officeFileUpload';
 import { parsePage } from '../lib/pagination';
 import { getPrismaForRole } from '../lib/prismaByRole';
 import { makeDocumentObjectKey } from '../lib/sanitizeFilename';
@@ -314,6 +314,7 @@ officeFilesRouter.get(
         folderName: f?.name ?? null,
         addedBy: (createdBy && names.get(createdBy)) ?? null,
         opensInBrowser: opensInBrowser(r.mimeType),
+        canPreview: canPreview(r.mimeType),
       })),
       total,
       page,
@@ -487,8 +488,9 @@ officeFilesRouter.delete(
 );
 
 // The file itself. PDFs and images open in the browser unless ?download=1;
-// Word and Excel files always download. The mayor reads on screen only, so
-// the mayor's copy is never sent as a download.
+// Word and Excel files download, except with ?preview=1, which the Files page
+// uses to draw .docx/.xlsx/.xls on screen (a view, not a download). The mayor
+// reads on screen only, so the mayor's copy is never sent as a download.
 officeFilesRouter.get(
   '/:officeId/files/:fileId/content',
   requireOfficeAccess,
@@ -500,7 +502,8 @@ officeFilesRouter.get(
       return;
     }
     const inline = opensInBrowser(file.mimeType);
-    const wantsDownload = req.query.download === '1' || !inline;
+    const preview = req.query.preview === '1' && canPreview(file.mimeType);
+    const wantsDownload = req.query.download === '1' || (!inline && !preview);
     if (wantsDownload && req.session.role === 'mayor') {
       sendError(res, 403, 'FORBIDDEN', 'The mayor account can read but not download');
       return;

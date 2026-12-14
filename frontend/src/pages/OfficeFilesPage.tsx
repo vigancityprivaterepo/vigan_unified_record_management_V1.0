@@ -14,6 +14,7 @@ import {
   type OfficeFolderItem,
   type Paginated,
 } from '@/lib/api';
+import { readDocx, readXlsx, type Block, type Sheet } from '@/lib/officeDocPreview';
 import '@/styles/office-files.css';
 
 // What can be uploaded (backend lib/officeFileUpload.ts checks again).
@@ -265,7 +266,7 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
                   {result.items.map((f) => (
                     <tr key={f.id}>
                       <td>
-                        <button type="button" className="of-title" onClick={() => (f.opensInBrowser ? setViewing(f) : canDownload ? void download(f) : setViewing(f))}>
+                        <button type="button" className="of-title" onClick={() => (f.canPreview ? setViewing(f) : canDownload ? void download(f) : setViewing(f))}>
                           <span className={`of-ext of-ext--${extOf(f.originalName)}`}>{extOf(f.originalName)}</span>
                           <span>
                             <span className="cell-name">{f.title}</span>
@@ -284,7 +285,7 @@ export function OfficeFilesPage({ officeId, readOnly = false, canDownload = true
                       {folder === 'all' && <td className="text-muted">{f.folderName ?? '-'}</td>}
                       <td className="cell-date">{size(f.sizeBytes)}</td>
                       <td className="of-actions">
-                        {f.opensInBrowser && <button type="button" className="btn btn-default btn-sm" onClick={() => setViewing(f)}>View</button>}
+                        {f.canPreview && <button type="button" className="btn btn-default btn-sm" onClick={() => setViewing(f)}>View</button>}
                         {canDownload && <button type="button" className="btn btn-default btn-sm" onClick={() => void download(f)} aria-label={`Download ${f.title}`}><Icon name="download" size={15} /></button>}
                         {!readOnly && (
                           <RowMenu
@@ -478,15 +479,16 @@ function Preview({ officeId, file, canDownload, onDownload }: { officeId: string
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!file.opensInBrowser) return;
     let made: string | null = null;
     let live = true;
     api.officeFileUrl(officeId, file.id)
       .then((u) => { made = u; if (live) setUrl(u); else URL.revokeObjectURL(u); })
       .catch((err) => live && setError(err instanceof ApiError ? err.message : 'Could not open the file'));
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
-  }, [officeId, file.id]);
+  }, [officeId, file.id, file.opensInBrowser]);
 
-  if (!file.opensInBrowser) return <p className="text-muted">This file cannot be shown here. {canDownload ? 'Download it to open it.' : ''}</p>;
+  if (!file.canPreview) return <p className="text-muted">This file cannot be shown here. {canDownload ? 'Download it to open it.' : ''}</p>;
   return (
     <div className="of-preview">
       <div className="of-preview-meta">
@@ -497,12 +499,101 @@ function Preview({ officeId, file, canDownload, onDownload }: { officeId: string
         {canDownload && <button type="button" className="btn btn-default btn-sm" onClick={onDownload}><Icon name="download" size={15} /> Download</button>}
       </div>
       {error && <div className="alert alert-danger"><div className="body">{error}</div></div>}
-      {!error && !url && <span className="spinner-border text-primary" />}
+      {file.opensInBrowser && !error && !url && <span className="spinner-border text-primary" />}
+      {!file.opensInBrowser && <DocumentView officeId={officeId} file={file} canDownload={canDownload} />}
       {url && (file.mimeType === 'application/pdf'
         ? <iframe className="of-frame" src={url} title={file.title} />
         : <img className="of-image" src={url} alt={file.title} />)}
     </div>
   );
+}
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+// A Word or Excel file drawn as text and tables (lib/officeDocPreview.ts).
+function DocumentView({ officeId, file, canDownload }: { officeId: string; file: OfficeFileItem; canDownload: boolean }) {
+  const [doc, setDoc] = useState<{ blocks: Block[] } | { sheets: Sheet[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    setDoc(null); setError(null); setSheet(0);
+    api.officeFileBytes(officeId, file.id)
+      .then(async (buf) => (file.mimeType === XLSX_MIME ? { sheets: await readXlsx(buf) } : { blocks: await readDocx(buf) }))
+      .then((d) => live && setDoc(d))
+      .catch((err) => live && setError(err instanceof ApiError ? err.message
+        : `This file could not be read for viewing.${canDownload ? ' Download it to open it.' : ''}`));
+    return () => { live = false; };
+  }, [officeId, file.id, file.mimeType, canDownload]);
+
+  if (error) return <div className="alert alert-danger"><div className="body">{error}</div></div>;
+  if (!doc) return <span className="spinner-border text-primary" />;
+  if ('blocks' in doc) {
+    return (
+      <div className="of-doc">
+        <div className="of-doc-page">{doc.blocks.length ? doc.blocks.map((b, i) => <DocBlock key={i} block={b} />) : <p className="text-muted">This document is empty.</p>}</div>
+        <p className="of-doc-note">Simplified view: pictures and page layout are not shown.</p>
+      </div>
+    );
+  }
+  const current = doc.sheets[sheet];
+  if (!current) return <p className="text-muted">This workbook has no sheets.</p>;
+  const width = Math.max(1, ...current.rows.map((r) => r.length));
+  return (
+    <div className="of-doc">
+      {doc.sheets.length > 1 && (
+        <div className="of-sheet-tabs" role="tablist">
+          {doc.sheets.map((s, i) => (
+            <button key={s.name + i} type="button" role="tab" aria-selected={i === sheet} className={`btn btn-sm ${i === sheet ? 'btn-primary' : 'btn-default'}`} onClick={() => setSheet(i)}>{s.name}</button>
+          ))}
+        </div>
+      )}
+      <div className="of-sheet">
+        <table>
+          <thead><tr><th />{Array.from({ length: width }, (_, c) => <th key={c}>{columnName(c)}</th>)}</tr></thead>
+          <tbody>
+            {current.rows.map((row, r) => (
+              <tr key={r}><th>{r + 1}</th>{Array.from({ length: width }, (_, c) => <td key={c}>{row[c] ?? ''}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="of-doc-note">
+        {current.truncated ? 'Only the first 1,000 rows and 60 columns are shown. ' : ''}
+        Values only: formulas, colours and charts are not shown.
+      </p>
+    </div>
+  );
+}
+
+function columnName(i: number): string {
+  let s = '';
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+function DocBlock({ block }: { block: Block }) {
+  if (block.kind === 'table') {
+    return (
+      <table className="of-doc-table">
+        <tbody>
+          {block.rows.map((row, r) => (
+            <tr key={r}>{row.map((cell, c) => <td key={c}>{cell.map((b, i) => <DocBlock key={i} block={b} />)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+  const runs = block.runs.map((run, i) => {
+    let node: React.ReactNode = run.text;
+    if (run.underline) node = <u>{node}</u>;
+    if (run.italic) node = <em>{node}</em>;
+    if (run.bold) node = <strong>{node}</strong>;
+    return <span key={i}>{node}</span>;
+  });
+  const Tag = block.style === 'title' || block.style === 'h1' ? 'h2' : block.style === 'h2' ? 'h3' : block.style === 'h3' ? 'h4' : 'p';
+  return <Tag className={`of-doc-${block.style}${block.list ? ' of-doc-li' : ''}`}>{runs.length ? runs : '\u00a0'}</Tag>;
 }
 
 type DetailsState = { docType: string; folderId: string; docDate: string; referenceNo: string; tags: string };

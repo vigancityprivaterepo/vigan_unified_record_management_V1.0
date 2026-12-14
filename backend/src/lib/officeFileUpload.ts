@@ -56,6 +56,12 @@ export function checkedMimeType(originalName: string, buffer: Buffer): string | 
 // Only PDFs and images open in the browser; Word and Excel files download.
 export const opensInBrowser = (mime: string) => mime === 'application/pdf' || mime.startsWith('image/');
 
+// Word (.docx) and Excel (.xlsx) files are drawn on the Files page itself
+// (frontend lib/officeDocPreview.ts), so they can be viewed without
+// downloading. The older binary .doc and .xls formats cannot be.
+const DRAWN_IN_APP = new Set([KINDS.docx!.mime, KINDS.xlsx!.mime]);
+export const canPreview = (mime: string) => opensInBrowser(mime) || DRAWN_IN_APP.has(mime);
+
 // defParamCharset is a multer 2 option its type definitions do not list yet.
 const utf8Names = { defParamCharset: 'utf8' } as Record<string, unknown>;
 
