@@ -43,6 +43,15 @@ import { resolvePerson } from './resolvePerson';
 // is ever removed. A client whose
 // AICS profile changes later is brought up to date on the next run.
 //
+// Edits in AICS update the same people here instead of adding new ones. The
+// bridge keeps what AICS last said about each client (app_setting
+// "AICS_CLIENT:<id>", see ClientSnapshot). When AICS changes a client's name,
+// birthdate or other detail, the citizen here gets the new value. When a
+// family member's name or birthdate changes, the household member here is
+// renamed or corrected, matched to their old line by name, then by
+// birthdate, then by relationship and sex. A new release for a client already
+// here is filed under that citizen even if AICS now spells the name another way.
+//
 // A client AICS has marked as a senior citizen, a PWD, a solo parent or a 4Ps
 // beneficiary is put on that CSWD program's list here (PROGRAM_OF below), if
 // the program exists and the citizen has never been on it. The record holds
@@ -79,6 +88,19 @@ type AicsClient = {
 };
 type FamilyMember = { name: string; dateOfBirth?: string | null; relationship: string | null; sex: string | null; occupation: string | null };
 
+// What AICS said about a client the last time the bridge read them.
+type ClientSnapshot = {
+  lastName: string; firstName: string; middleName: string | null; dateOfBirth: string | null; sex: string | null;
+  civilStatus: string | null; barangay: string | null; occupation: string | null;
+  family: Array<{ name: string; dateOfBirth: string | null; relationship: string | null; sex: string | null }>;
+};
+const SNAPSHOT_PREFIX = 'AICS_CLIENT:';
+const snapshotOf = (person: AicsClient): ClientSnapshot => ({
+  lastName: person.lastName, firstName: person.firstName, middleName: person.middleName ?? null, dateOfBirth: person.dateOfBirth ?? null,
+  sex: person.sex ?? null, civilStatus: person.civilStatus ?? null, barangay: person.barangay ?? null, occupation: person.occupation ?? null,
+  family: (person.familyMembers ?? []).filter((m) => m.name?.trim()).map((m) => ({ name: m.name, dateOfBirth: m.dateOfBirth ?? null, relationship: m.relationship ?? null, sex: m.sex ?? null })),
+});
+
 export type BridgeResult = {
   // Releases AICS sent, and what became of them.
   received: number;
@@ -106,6 +128,8 @@ export type BridgeResult = {
   programRecordsAdded: number;
   // Releases moved from the client to the family member they were for.
   filedUnderBeneficiary: number;
+  // Citizens (clients and family members) whose name or details AICS changed, updated here.
+  citizensUpdated: number;
 };
 export type BridgeState = { since: string | null; clientsSince: string | null; lastRunAt: string | null; lastError: string | null; lastResult: BridgeResult | null };
 export type BridgeStatus = BridgeState & { configured: boolean; running: boolean };
@@ -353,6 +377,116 @@ async function syncHousehold(client: PrismaClient, headKey: string, person: Aics
   }
 }
 
+const plainText = (text: string | null | undefined) => (text ?? '').toUpperCase().replace(/\s+/g, ' ').trim();
+
+// Writes onto a citizen the details AICS changed since the bridge last read
+// them. Only fields that changed in AICS are touched, so a correction made
+// here to something AICS did not change is kept.
+async function applyChanges(client: PrismaClient, personKey: string, patch: Record<string, unknown>, reason: string): Promise<boolean> {
+  const fields = Object.keys(patch) as Array<'personLname' | 'personFname' | 'personMname' | 'personBdate' | 'personSex' | 'personCivilStatus' | 'personBrgyCode' | 'personOccupation'>;
+  if (fields.length === 0) return false;
+  const now = await client.citizen.findUnique({ where: { personKey }, select: Object.fromEntries(fields.map((f) => [f, true])) as Record<string, true> }) as Record<string, unknown> | null;
+  if (!now) return false;
+  const same = (a: unknown, b: unknown) => (a instanceof Date || b instanceof Date ? (a as Date | null)?.getTime?.() === (b as Date | null)?.getTime?.() : (a ?? null) === (b ?? null));
+  const changed = Object.fromEntries(Object.entries(patch).filter(([key, value]) => !same(now[key], value)));
+  if (Object.keys(changed).length === 0) return false;
+  await client.citizen.update({ where: { personKey }, data: { ...changed, updatedBy: AICS_BRIDGE_ACTOR }, select: { personKey: true } });
+  const shown = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ?? null);
+  await insertAuditLog(client, {
+    tableName: 'Citizen', recordId: personKey, action: 'update', actorUserId: AICS_BRIDGE_ACTOR, actorRole: ACTOR.role,
+    changedFields: { ...Object.fromEntries(Object.keys(changed).map((key) => [key, { from: shown(now[key]), to: shown(changed[key]) }])), reason },
+  });
+  return true;
+}
+
+// The client's own details AICS changed since the snapshot.
+function clientPatch(before: ClientSnapshot, person: AicsClient, brgyCode: string | undefined): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  const text = (key: string, was: string | null, now: string | null | undefined) => {
+    if (plainText(was) !== plainText(now)) patch[key] = plainText(now) || null;
+  };
+  if (plainText(person.lastName)) text('personLname', before.lastName, person.lastName);
+  if (plainText(person.firstName)) text('personFname', before.firstName, person.firstName);
+  text('personMname', before.middleName, person.middleName);
+  text('personCivilStatus', before.civilStatus, person.civilStatus);
+  text('personOccupation', before.occupation, person.occupation);
+  if (person.dateOfBirth && before.dateOfBirth !== person.dateOfBirth) patch.personBdate = new Date(person.dateOfBirth);
+  if (sexCode(before.sex) !== sexCode(person.sex) && sexCode(person.sex)) patch.personSex = sexCode(person.sex);
+  if (plainText(before.barangay) !== plainText(person.barangay) && brgyCode) patch.personBrgyCode = brgyCode;
+  return patch;
+}
+
+// Family members AICS edited since the snapshot: each current line paired
+// with the line it was, by name, then birthdate, then relationship and sex.
+// The household member here under the old name gets the new name and details.
+async function updateFamily(client: PrismaClient, headKey: string, before: ClientSnapshot, person: AicsClient): Promise<number> {
+  const now = (person.familyMembers ?? []).filter((m) => m.name?.trim());
+  const old = [...before.family];
+  const pairs: Array<[typeof old[number], FamilyMember]> = [];
+  const take = (test: (o: typeof old[number], m: FamilyMember) => boolean) => {
+    for (const member of now) {
+      if (pairs.some(([, m]) => m === member)) continue;
+      const fits = old.filter((o) => test(o, member));
+      if (fits.length !== 1) continue;
+      pairs.push([fits[0]!, member]);
+      old.splice(old.indexOf(fits[0]!), 1);
+    }
+  };
+  take((o, m) => plainText(o.name) === plainText(m.name));
+  take((o, m) => !!o.dateOfBirth && o.dateOfBirth === (m.dateOfBirth ?? null));
+  take((o, m) => !!o.relationship && plainText(o.relationship) === plainText(m.relationship) && sexCode(o.sex) === sexCode(m.sex));
+
+  const inHouse = await client.citizen.findMany({ where: { OR: [{ personParentKey: headKey }], isArchived: false }, select: { personKey: true, personLname: true, personFname: true } });
+  let updated = 0;
+  for (const [was, member] of pairs) {
+    const oldName = splitMemberName(was.name, before);
+    const newName = splitMemberName(member.name, person);
+    if (!oldName || !newName) continue;
+    const here = inHouse.filter((c) => plainText(c.personLname) === oldName.lname && plainText(c.personFname) === oldName.fname);
+    if (here.length !== 1) continue;
+    // Someone in the household already has the new name (added before this existed): leave both for Duplicate review.
+    const renamed = oldName.lname !== newName.lname || oldName.fname !== newName.fname;
+    if (renamed && inHouse.some((c) => c !== here[0] && plainText(c.personLname) === newName.lname && plainText(c.personFname) === newName.fname)) continue;
+    const patch: Record<string, unknown> = {};
+    if (plainText(was.name) !== plainText(member.name)) { patch.personLname = newName.lname; patch.personFname = newName.fname; }
+    if (member.dateOfBirth && was.dateOfBirth !== member.dateOfBirth) patch.personBdate = new Date(member.dateOfBirth);
+    if (sexCode(member.sex) && sexCode(was.sex) !== sexCode(member.sex)) patch.personSex = sexCode(member.sex);
+    if (await applyChanges(client, here[0]!.personKey, patch, 'Changed in AICS')) {
+      here[0]!.personLname = newName.lname; here[0]!.personFname = newName.fname;
+      updated++;
+    }
+  }
+  return updated;
+}
+
+// A stand-in snapshot for a client read before snapshots were kept: the
+// household members the bridge itself added (never ones staff added here).
+async function familyAddedHere(client: PrismaClient, headKey: string, person: AicsClient): Promise<ClientSnapshot> {
+  const members = await client.citizen.findMany({
+    where: { personParentKey: headKey, isArchived: false, createdBy: AICS_BRIDGE_ACTOR },
+    select: { personLname: true, personFname: true, personBdate: true, personSex: true, personRelationToHead: true },
+  });
+  return {
+    ...snapshotOf(person),
+    family: members.map((m) => ({
+      name: `${m.personLname}, ${m.personFname}`,
+      dateOfBirth: m.personBdate ? m.personBdate.toISOString().slice(0, 10) : null,
+      relationship: m.personRelationToHead,
+      sex: m.personSex,
+    })),
+  };
+}
+
+async function readSnapshot(client: PrismaClient, clientId: string): Promise<ClientSnapshot | null> {
+  const row = await client.appSetting.findUnique({ where: { key: SNAPSHOT_PREFIX + clientId } });
+  try { return row ? (JSON.parse(row.value) as ClientSnapshot) : null; } catch { return null; }
+}
+async function saveSnapshot(client: PrismaClient, person: AicsClient): Promise<void> {
+  const key = SNAPSHOT_PREFIX + person.id;
+  const value = JSON.stringify(snapshotOf(person));
+  await client.appSetting.upsert({ where: { key }, create: { key, value, updatedBy: AICS_BRIDGE_ACTOR }, update: { value, updatedBy: AICS_BRIDGE_ACTOR } });
+}
+
 // One run. Safe to call again at any time: a release already here is skipped.
 export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
   if (running) throw new Error('A sync with AICS is already running');
@@ -365,7 +499,7 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
     running = false;
     throw err;
   }
-  const result: BridgeResult = { received: 0, added: 0, newCitizens: 0, citizensFilledIn: 0, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0, filedUnderBeneficiary: 0 };
+  const result: BridgeResult = { received: 0, added: 0, newCitizens: 0, citizensFilledIn: 0, sentToReview: 0, withdrawn: 0, alreadyHere: 0, skippedNoBirthdate: 0, householdMembersAdded: 0, householdMembersToCheck: 0, householdMembersSkipped: 0, updated: 0, deathsRecorded: 0, programRecordsAdded: 0, filedUnderBeneficiary: 0, citizensUpdated: 0 };
   try {
     const module = await client.officeModule.findFirst({
       where: { slug: AICS_SLUG },
@@ -536,6 +670,22 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
           person = await call<AicsClient>(`/clients/${release.clientId}`);
           clients.set(release.clientId, person);
         }
+        const data = recordData(release);
+
+        // A client already here: file the release under that citizen, even if
+        // AICS has since changed how the name is spelled.
+        const knownKey = known.get(release.clientId);
+        const knownCitizen = knownKey ? await client.citizen.findUnique({ where: { personKey: knownKey }, select: { isArchived: true } }) : null;
+        if (knownKey && knownCitizen && !knownCitizen.isArchived) {
+          const record = await createOfficeRecord(client, module.id, knownKey, null, data, AICS_BRIDGE_ACTOR);
+          await insertAuditLog(client, { tableName: record.table, recordId: record.recordId, action: 'insert', actorUserId: AICS_BRIDGE_ACTOR, actorRole: ACTOR.role });
+          await client.$executeRaw`UPDATE office_record SET created_at = ${new Date(release.releasedAt)} WHERE record_key = ${record.recordId}::uuid`;
+          have.set(release.id, { case_id: release.id, record_key: record.recordId, archived: false, client_id: release.clientId, person_key: knownKey });
+          result.added++;
+          if (!touched.has(release.clientId)) touched.set(release.clientId, { personKey: knownKey, isNew: false });
+          continue;
+        }
+
         if (!person.dateOfBirth) { result.skippedNoBirthdate++; continue; }
 
         const core = uppercaseStrings({
@@ -547,13 +697,13 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
           civilStatus: person.civilStatus ?? undefined,
           brgyCode: person.barangay ? barangays.get(barangayKey(person.barangay)) : undefined,
         });
-        const data = recordData(release);
 
         const outcome = await submitIntake(client, module, core, data, ACTOR);
         have.set(release.id, { case_id: release.id, record_key: 'recordId' in outcome ? outcome.recordId : null, archived: false, client_id: release.clientId, person_key: 'personKey' in outcome ? outcome.personKey : null });
         if (outcome.kind === 'needs_review') { result.sentToReview++; continue; }
         if (outcome.kind === 'linked') {
           result.added++;
+          known.set(release.clientId, outcome.personKey);
           if (outcome.status === 'created') result.newCitizens++;
           if (!touched.has(release.clientId)) touched.set(release.clientId, { personKey: outcome.personKey, isNew: outcome.status === 'created' });
           // The Assistance page dates a release by when its record was made:
@@ -568,6 +718,15 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
       const person = clients.get(clientId);
       if (!person) continue;
       const brgyCode = person.barangay ? barangays.get(barangayKey(person.barangay)) : undefined;
+      // What AICS changed since the last read: the client's details, then family members renamed or corrected.
+      const before = await readSnapshot(client, clientId);
+      if (before && !isNew) {
+        if (await applyChanges(client, personKey, clientPatch(before, person, brgyCode), 'Changed in AICS')) result.citizensUpdated++;
+        result.citizensUpdated += await updateFamily(client, personKey, before, person);
+      } else if (!isNew) {
+        // Read before snapshots existed: the family members this bridge added stand in for what AICS said.
+        result.citizensUpdated += await updateFamily(client, personKey, await familyAddedHere(client, personKey, person), person);
+      }
       const filled = await fillBlanks(client, personKey, {
         mname: person.middleName?.trim().toUpperCase() || undefined, sex: sexCode(person.sex), civilStatus: person.civilStatus?.trim().toUpperCase() || undefined,
         brgyCode, occupation: person.occupation?.trim().toUpperCase() || undefined,
@@ -575,6 +734,7 @@ export async function syncAics(client: PrismaClient): Promise<BridgeResult> {
       if (filled && !isNew) result.citizensFilledIn++;
       await syncHousehold(client, personKey, person, brgyCode, result);
       await enrol(personKey, person);
+      await saveSnapshot(client, person);
     }
     result.filedUnderBeneficiary = await fileUnderBeneficiaries(client, module.id);
 
